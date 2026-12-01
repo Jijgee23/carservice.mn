@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Chip, type ChipTone } from "@/app/_components/landing-ops-ui";
+import { Chip } from "@/app/_components/landing-ops-ui";
 import {
   FilterSelect,
   ResetFilters,
@@ -10,6 +10,13 @@ import { Pagination } from "@/app/_components/pagination";
 import { requireUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/roles";
 import { type EntityType } from "@/lib/audit";
+import {
+  AUDIT_ACTION_LABEL,
+  AUDIT_ACTION_TONE,
+  AUDIT_ENTITY_LABEL,
+  fmtAuditDate,
+  toOptions,
+} from "@/lib/audit-labels";
 import { extractAuditRefs, humanizeAuditSummary } from "@/lib/audit-summary";
 import {
   AUDIT_PAGE_SIZE,
@@ -23,72 +30,11 @@ export const metadata = {
   title: "Аудит лог",
 };
 
-const ACTION_LABEL: Record<string, string> = {
-  CREATE: "Үүсгэсэн",
-  UPDATE: "Шинэчлэсэн",
-  DELETE: "Устгасан",
-  STATUS_CHANGE: "Статус",
-  PAYMENT_CHANGE: "Төлбөр",
-  STOCK_CHANGE: "Нөөц",
-  ITEM_ADDED: "Мөр нэмсэн",
-  ITEM_REMOVED: "Мөр устгасан",
-  ITEM_UPDATED: "Мөр зассан",
-  ITEM_CANCELLED: "Мөр цуцалсан",
-  ITEM_STATUS_CHANGE: "Мөрийн явц",
-  LOGIN: "Нэвтэрсэн",
-  LOGOUT: "Гарсан",
-  OTHER: "Бусад",
-};
-
-const ACTION_TONE: Record<string, ChipTone> = {
-  CREATE: "ok",
-  UPDATE: "accent",
-  DELETE: "danger",
-  STATUS_CHANGE: "accent",
-  PAYMENT_CHANGE: "warn",
-  STOCK_CHANGE: "neutral",
-  ITEM_ADDED: "ok",
-  ITEM_REMOVED: "danger",
-  ITEM_UPDATED: "accent",
-  ITEM_CANCELLED: "danger",
-  ITEM_STATUS_CHANGE: "accent",
-  LOGIN: "neutral",
-  LOGOUT: "neutral",
-  OTHER: "neutral",
-};
-
-const ENTITY_LABEL: Record<EntityType, string> = {
-  ServiceOrder: "Засварын хуудас",
-  Service: "Үйлчилгээ",
-  Customer: "Үйлчлүүлэгч",
-  Vehicle: "Машин",
-  User: "Ажилтан",
-  Branch: "Салбар",
-  Category: "Ангилал",
-  Unit: "Нэгж",
-  Tenant: "Байгууллага",
-  Role: "Үүрэг",
-  DiagnosticTemplate: "Оношилгооны загвар",
-  DiagnosticReport: "Оношилгооны тайлан",
-  Appointment: "Цаг захиалга",
-  Notification: "Мэдэгдэл",
-  CashTransaction: "Кассын бичлэг",
-  CashTransactionType: "Кассын төрөл",
-  CashSession: "Кассын ээлж",
-  PostpaidSettlement: "Тооцоо нийлэлт",
-  PaymentAccount: "Төлбөрийн арга",
-  StockCount: "Барааны тооллого",
-};
-
-const ACTION_OPTIONS = Object.entries(ACTION_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-const ENTITY_OPTIONS = Object.entries(ENTITY_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
+const ACTION_LABEL = AUDIT_ACTION_LABEL;
+const ACTION_TONE = AUDIT_ACTION_TONE;
+const ENTITY_LABEL = AUDIT_ENTITY_LABEL;
+const ACTION_OPTIONS = toOptions(ACTION_LABEL);
+const ENTITY_OPTIONS = toOptions(ENTITY_LABEL);
 
 function entityHref(entity: string, entityId: string): string | null {
   switch (entity) {
@@ -109,16 +55,7 @@ function entityHref(entity: string, entityId: string): string | null {
   }
 }
 
-function fmtDate(d: Date): string {
-  return d.toLocaleString("mn-MN", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
+const fmtDate = fmtAuditDate;
 
 export default async function AuditLogPage({
   searchParams,

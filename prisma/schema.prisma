@@ -2441,6 +2441,7 @@ model SystemAuditLog {
 
   @@index([tenantId, createdAt])
   @@index([adminId, createdAt])
+  @@index([createdAt])
 }
 
 // --- AuditLog (тенант доторх чухал үйлдлийн түүх) ------------------------
@@ -2494,6 +2495,7 @@ model AuditLog {
   @@index([tenantId, entity, entityId])
   @@index([tenantId, action, createdAt])
   @@index([userId])
+  @@index([createdAt])
 }
 
 // --- Монголын засаг захиргааны нэгж (хаягийн лавлах) ----------------------

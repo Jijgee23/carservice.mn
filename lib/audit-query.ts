@@ -75,12 +75,111 @@ export function buildAuditWhere(
       { entityId: { contains: filters.q } },
     ];
   }
-  if (filters.from || filters.to) {
-    where.createdAt = {
-      ...(filters.from ? { gte: new Date(`${filters.from}T00:00:00`) } : {}),
-      ...(filters.to ? { lte: new Date(`${filters.to}T23:59:59.999`) } : {}),
-    };
+  const createdAt = dateRange(filters);
+  if (createdAt) where.createdAt = createdAt;
+  return where;
+}
+
+function dateRange(filters: {
+  from?: string;
+  to?: string;
+}): Prisma.DateTimeFilter | undefined {
+  const from = filters.from && DATE_RE.test(filters.from) ? filters.from : "";
+  const to = filters.to && DATE_RE.test(filters.to) ? filters.to : "";
+  if (!from && !to) return undefined;
+  return {
+    ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
+    ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+  };
+}
+
+const AUDIT_ACTIONS = new Set([
+  "CREATE",
+  "UPDATE",
+  "DELETE",
+  "STATUS_CHANGE",
+  "PAYMENT_CHANGE",
+  "STOCK_CHANGE",
+  "ITEM_ADDED",
+  "ITEM_REMOVED",
+  "ITEM_UPDATED",
+  "ITEM_CANCELLED",
+  "ITEM_STATUS_CHANGE",
+  "LOGIN",
+  "LOGOUT",
+  "OTHER",
+]);
+
+function actionOrUndefined(
+  action: string | undefined,
+): Prisma.EnumAuditActionFilter["equals"] | undefined {
+  return action && AUDIT_ACTIONS.has(action)
+    ? (action as Prisma.EnumAuditActionFilter["equals"])
+    : undefined;
+}
+
+export type CrossTenantAuditFilters = AuditQueryFilters & { tenantId?: string };
+
+/**
+ * `/system/audit` (super admin) — бүх тенантын `AuditLog`. `tenantId` сонгох нь заавал биш.
+ * `q` нь тайлбар/entityId-ээс гадна ажилтны нэр/имэйлээр хайна.
+ */
+export function buildCrossTenantAuditWhere(
+  filters: CrossTenantAuditFilters,
+): Prisma.AuditLogWhereInput {
+  const where: Prisma.AuditLogWhereInput = {};
+  if (filters.tenantId) where.tenantId = filters.tenantId;
+  const action = actionOrUndefined(filters.action);
+  if (action) where.action = action;
+  if (filters.entity) where.entity = filters.entity;
+  if (filters.userId) where.userId = filters.userId;
+  if (filters.q) {
+    const q = filters.q;
+    where.OR = [
+      { summary: { contains: q, mode: "insensitive" } },
+      { entityId: { contains: q } },
+      { user: { firstName: { contains: q, mode: "insensitive" } } },
+      { user: { lastName: { contains: q, mode: "insensitive" } } },
+      { user: { email: { contains: q, mode: "insensitive" } } },
+    ];
   }
+  const createdAt = dateRange(filters);
+  if (createdAt) where.createdAt = createdAt;
+  return where;
+}
+
+export type SystemAuditFilters = {
+  q?: string;
+  action?: string;
+  entity?: string;
+  adminId?: string;
+  tenantId?: string;
+  from?: string;
+  to?: string;
+};
+
+/** `/system/audit` — системийн ажилтны (SuperAdmin ROOT/STAFF) `SystemAuditLog`. */
+export function buildSystemAuditWhere(
+  filters: SystemAuditFilters,
+): Prisma.SystemAuditLogWhereInput {
+  const where: Prisma.SystemAuditLogWhereInput = {};
+  if (filters.adminId) where.adminId = filters.adminId;
+  if (filters.tenantId) where.tenantId = filters.tenantId;
+  const action = actionOrUndefined(filters.action);
+  if (action) where.action = action;
+  if (filters.entity) where.entity = filters.entity;
+  if (filters.q) {
+    const q = filters.q;
+    where.OR = [
+      { summary: { contains: q, mode: "insensitive" } },
+      { entityId: { contains: q } },
+      { admin: { firstName: { contains: q, mode: "insensitive" } } },
+      { admin: { lastName: { contains: q, mode: "insensitive" } } },
+      { admin: { email: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+  const createdAt = dateRange(filters);
+  if (createdAt) where.createdAt = createdAt;
   return where;
 }
 

@@ -6,6 +6,27 @@ CARCARE.MN — Хөгжүүлэлтийн түүх (Dev history)
 
 
 ------------------------------------------------------------------------
+2026-12-01  ·  суурь commit 4652782 (fix(api): app service-key list matches web /book)
+------------------------------------------------------------------------
+
+Систем админ — нэгдсэн аудит лог (/system/audit)
+------------------------------------------------------------------------
+- Шинэ хуудас app/system/(authed)/audit/page.tsx, 2 таб:
+  «Байгууллага» — бүх тенантын AuditLog (байгууллага/ажилтан/үйлдэл/обьект/огноо/хайлт шүүлтүүр,
+  байгууллага → /system/tenants/[id] линк, summary-г dashboard-тай ижил хүнчилнэ);
+  «Системийн ажилтан» — SystemAuditLog (ROOT/STAFF), өмнө нь уншдаг UI огт байгаагүй
+  (ажилтан/байгууллага/үйлдэл/обьект/огноо/хайлт, устсан тенантыг «Устсан» гэж, IP).
+  Мөр бүрт before/after JSON-ийг «Дэлгэрэнгүй»-д redactAuditJson-оор нууц талбарыг далдлан харуулна.
+- RLS: page + таб бүрийн async компонентод requireSuperAdmin() (bypass) давхар.
+- lib/audit-labels.ts — action/entity шошгыг dashboard/audit-аас гаргаж хуваалцав.
+- lib/audit-query.ts — buildCrossTenantAuditWhere, buildSystemAuditWhere (огноо/action шалгалттай).
+- Sidebar «Аюулгүй байдал» → «Аудит лог».
+- Migration 20261201100000_audit_created_at_index: AuditLog(createdAt), SystemAuditLog(createdAt).
+- Шалгалт: tsc OK, npm test 2145/2145, локал dev дээр хоёр таб + шүүлтүүрийг бодит DB-ээр
+  (түр SystemAuditLog мөр нэмж, дараа нь устгасан) шалгав.
+
+
+------------------------------------------------------------------------
 2026-10-16  ·  суурь commit b7fa608 (device managemant)
 ------------------------------------------------------------------------
 
