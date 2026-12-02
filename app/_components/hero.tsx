@@ -1,4 +1,5 @@
 import { ButtonGhost, ButtonPrimary, Container, StatusPill } from "./landing-ops-ui";
+import { formatCount, getLandingStats } from "./landing-stats";
 
 type Job = {
   car: string;
@@ -25,7 +26,7 @@ const jobs: Job[] = [
 
 const statusStyle: Record<Job["status"], string> = {
   Дууссан: "bg-[var(--oc-ok)]/10 text-[var(--oc-ok)]",
-  Явцтай: "bg-[var(--oc-accent)]/15 text-[var(--oc-accent)]",
+  Явцтай: "bg-[var(--oc-accent)]/15 text-[var(--oc-accent-text)]",
   Товлосон: "bg-white/[0.06] text-[var(--oc-muted)]",
 };
 const progressColor: Record<string, string> = {
@@ -33,13 +34,18 @@ const progressColor: Record<string, string> = {
   Явцтай: "bg-[var(--oc-accent)]",
 };
 
-export function Hero() {
+export async function Hero() {
+  const { tenants } = await getLandingStats();
   return (
     <section className="relative overflow-hidden bg-oc-grid">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_520px_at_20%_0%,rgba(231,76,60,0.06),transparent_70%)]" />
       <Container className="relative grid items-center gap-12 lg:gap-[72px] py-20 lg:py-24 lg:grid-cols-[1.05fr_0.95fr]">
         <div>
-          <StatusPill>100+ сервис төв carservice дээр ажиллаж байна</StatusPill>
+          <StatusPill>
+            {tenants > 0
+              ? `${formatCount(tenants)} сервис төв carservice дээр ажиллаж байна`
+              : "Авто сервисийн нэгдсэн платформ"}
+          </StatusPill>
           <h1 className="mt-7 text-4xl sm:text-5xl lg:text-[60px] font-semibold leading-[1.08] lg:leading-[1.04] tracking-[-0.03em] text-[var(--oc-ink)] text-balance">
             Авто засвар, авто сервисийн ажлыг <span className="text-[var(--oc-accent)]">нэг урсгал</span> болгоно.
           </h1>
@@ -50,21 +56,24 @@ export function Hero() {
           <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap gap-3">
             <ButtonPrimary href="/page/signup">Үнэгүй эхлүүлэх</ButtonPrimary>
             <ButtonGhost href="/discover">Засварын газар хайх</ButtonGhost>
-            <ButtonGhost href="#hows">Хэрхэн ажилладаг</ButtonGhost>
           </div>
           <div className="mt-7 text-[13px] text-[var(--oc-muted3)]">
-            Үндсэн багц үнэгүй · Бизнес багц 30 хоног үнэгүй · карт шаардахгүй
+            Энгийн багц хугацаагүй үнэгүй · төлбөртэй багцыг үнэгүй туршина · карт шаардахгүй
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
+        <div
+          role="img"
+          aria-label="Жишээ: засварын газрын ажлын урсгалын самбар"
+          className="overflow-hidden rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]"
+        >
           <div className="flex items-center justify-between border-b border-[var(--oc-line)] px-5 py-3.5">
             <div className="flex items-center gap-2.5">
               <span className="h-2 w-2 rounded-full bg-[var(--oc-accent)]" />
               <span className="text-[14px] font-semibold text-[var(--oc-ink2)]">Ажлын урсгал</span>
             </div>
             <span className="font-plex-mono text-[12px] text-[var(--oc-muted3)]">
-              live
+              Жишээ
             </span>
           </div>
           <div className="flex flex-col gap-3 p-5">

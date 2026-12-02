@@ -34,7 +34,7 @@ export async function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="w-8 h-8 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-[var(--oc-muted2)] hover:text-[var(--oc-ink)] transition-colors"
+                  className="w-11 h-11 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-[var(--oc-muted2)] hover:text-[var(--oc-ink)] transition-colors"
                 >
                   <FacebookIcon />
                 </a>
@@ -45,7 +45,7 @@ export async function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube"
-                  className="w-8 h-8 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-[var(--oc-muted2)] hover:text-[var(--oc-ink)] transition-colors"
+                  className="w-11 h-11 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-[var(--oc-muted2)] hover:text-[var(--oc-ink)] transition-colors"
                 >
                   <YoutubeIcon />
                 </a>
@@ -71,25 +71,25 @@ export async function Footer() {
           <span className="font-plex-mono text-[11.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
             Холбоос
           </span>
-          <Link href="/discover" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <Link href="/discover" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Засварын газар хайх
           </Link>
-          <a href="#boloms" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <a href="#boloms" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Боломжууд
           </a>
-          <a href="#price" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <a href="#price" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Үнэ
           </a>
-          <Link href="/terms" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <Link href="/terms" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Үйлчилгээний нөхцөл
           </Link>
-          <Link href="/privacy" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <Link href="/privacy" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Нууцлалын бодлого
           </Link>
-          <Link href="/account-deletion" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <Link href="/account-deletion" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Бүртгэл устгах
           </Link>
-          <Link href="/contact" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors">
+          <Link href="/contact" className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors">
             Холбоо барих
           </Link>
         </nav>
@@ -102,7 +102,7 @@ export async function Footer() {
           <div className="text-[var(--oc-ink2)] font-medium">{CONTACT.org}</div>
           <a
             href={`mailto:${CONTACT.email}`}
-            className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-hi)] transition-colors"
+            className="text-[var(--oc-muted)] hover:text-[var(--oc-accent-text)] transition-colors"
           >
             {CONTACT.email}
           </a>
@@ -111,7 +111,7 @@ export async function Footer() {
               <a
                 key={p}
                 href={`tel:${p}`}
-                className="hover:text-[var(--oc-accent-hi)] transition-colors"
+                className="hover:text-[var(--oc-accent-text)] transition-colors"
               >
                 {p}
               </a>
@@ -124,13 +124,13 @@ export async function Footer() {
       <LogoMarquee />
 
       <div className="border-t border-[var(--oc-line2)]">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-[18px] font-plex-mono text-[12px] text-[var(--oc-muted4)] text-center">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-[18px] font-plex-mono text-[12px] text-[var(--oc-muted2)] text-center">
           {CONTACT.copyright} Developed by{" "}
           <a
             href={CONTACT.developerUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[var(--oc-accent)] underline underline-offset-2"
+            className="hover:text-[var(--oc-accent-text)] underline underline-offset-2"
           >
             {CONTACT.developerName}
           </a>

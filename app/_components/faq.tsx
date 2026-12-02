@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { CONTACT } from "@/lib/contact";
 import { Container, Eyebrow } from "./landing-ops-ui";
 
@@ -50,7 +50,7 @@ function customerItems(phones: readonly string[]): FaqItem[] {
 const BUSINESS_ITEMS: FaqItem[] = [
   {
     q: "Хэдэн салбартай байж болох вэ?",
-    a: "Эхлэл (үнэгүй) багц нэг салбартай. «Олон салбар» модуль Бизнес болон Энтерпрайз багцад багтсан — салбарын тоо хязгааргүй.",
+    a: "Энгийн (үнэгүй) багц нэг салбартай. «Олон салбар» модуль Бизнес болон Энтерпрайз багцад багтсан — салбарын тоо хязгааргүй.",
   },
   {
     q: "Өгөгдлийн нууцлал хэр найдвартай вэ?",
@@ -58,7 +58,7 @@ const BUSINESS_ITEMS: FaqItem[] = [
   },
   {
     q: "Гар утсаар ашиглах боломжтой юу?",
-    a: "carservice нь mobile-first зарчмаар хийгдсэн. iOS, Android-ийн ямар ч хөтчөөс асуудалгүй ажиллана.",
+    a: "carservice нь mobile-first зарчмаар хийгдсэн. Гар утас, таблет, компьютерын хөтчөөс суулгалтгүйгээр ажиллана.",
   },
   {
     q: "Хуучин Excel/1C-н өгөгдлөө шилжүүлж болох уу?",
@@ -66,7 +66,7 @@ const BUSINESS_ITEMS: FaqItem[] = [
   },
   {
     q: "Дэмжлэг хэрхэн авах вэ?",
-    a: "Чат, имэйл, утсаар Mongolia дотроос дэмжлэг үзүүлдэг. Бизнес ба Энтерпрайз багцанд тэргүүн ээлжид хариулна.",
+    a: "Чат, имэйл, утсаар Монгол дотроос дэмжлэг үзүүлдэг. Бизнес ба Энтерпрайз багцанд тэргүүн ээлжид хариулна.",
   },
   {
     q: "Гэрээт интеграц хийж болох уу?",
@@ -84,6 +84,21 @@ export function Faq({ phones }: { phones: readonly string[] }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("customer");
   const items = tab === "customer" ? customerItems(phones) : BUSINESS_ITEMS;
 
+  // ARIA tabs pattern: ←/→ (мөн Home/End) — идэвхтэй tab руу focus шилжүүлнэ.
+  function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const i = TABS.findIndex((t) => t.key === tab);
+    let next = -1;
+    if (e.key === "ArrowRight") next = (i + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const key = TABS[next].key;
+    setTab(key);
+    document.getElementById(`faq-tab-${key}`)?.focus();
+  }
+
   return (
     <Container className="pt-24">
       <div id="faq" className="scroll-mt-24 grid gap-10 lg:gap-14 lg:grid-cols-[340px_1fr]">
@@ -94,21 +109,29 @@ export function Faq({ phones }: { phones: readonly string[] }) {
           </h2>
           <p className="mt-4 text-[14.5px] leading-relaxed text-[var(--oc-muted2)]">
             Хариулт олдсонгүй юу?{" "}
-            <a href={`mailto:${CONTACT.email}`} className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]">
+            <a href={`mailto:${CONTACT.email}`} className="text-[var(--oc-accent-text)] underline underline-offset-2 hover:text-[var(--oc-ink)]">
               {CONTACT.email}
             </a>
           </p>
-          <div role="tablist" aria-label="Асуултын төрөл" className="mt-6 inline-flex rounded-lg border border-[var(--oc-line)] p-1">
+          <div
+            role="tablist"
+            aria-label="Асуултын төрөл"
+            onKeyDown={onTabKeyDown}
+            className="mt-6 inline-flex rounded-lg border border-[var(--oc-line)] p-1"
+          >
             {TABS.map((t) => (
               <button
                 key={t.key}
+                id={`faq-tab-${t.key}`}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.key}
+                aria-controls="faq-panel"
+                tabIndex={tab === t.key ? 0 : -1}
                 onClick={() => setTab(t.key)}
-                className={`px-3.5 py-1.5 text-sm rounded-md transition-colors ${
+                className={`min-h-9 px-3.5 py-1.5 text-sm rounded-md transition-colors ${
                   tab === t.key
-                    ? "bg-[var(--oc-accent)] text-[var(--oc-on-accent)] font-medium"
+                    ? "bg-[var(--oc-accent-fill)] text-[var(--oc-on-accent)] font-medium"
                     : "text-[var(--oc-muted2)] hover:text-[var(--oc-ink2)]"
                 }`}
               >
@@ -117,7 +140,7 @@ export function Faq({ phones }: { phones: readonly string[] }) {
             ))}
           </div>
         </div>
-        <div className="flex flex-col" role="tabpanel">
+        <div id="faq-panel" className="flex flex-col" role="tabpanel" aria-labelledby={`faq-tab-${tab}`}>
           {/* Асуулт бүр анхнаасаа хаалттай, дарахад нээгдэнэ. Native <details> —
               гар/screen reader-т ажиллана, JS шаардахгүй, хариулт DOM-д байх тул
               хайлтын системд индекслэгдэнэ. */}
@@ -126,7 +149,7 @@ export function Faq({ phones }: { phones: readonly string[] }) {
               key={`${tab}:${it.q}`}
               className={`group border-t border-[var(--oc-line)] ${i === items.length - 1 ? "border-b" : ""}`}
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[20px] text-[16.5px] font-semibold text-[var(--oc-ink2)] hover:text-[var(--oc-accent)] transition-colors [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[20px] text-[16.5px] font-semibold text-[var(--oc-ink2)] hover:text-[var(--oc-accent-text)] transition-colors [&::-webkit-details-marker]:hidden">
                 <span>{it.q}</span>
                 <svg
                   width="18"

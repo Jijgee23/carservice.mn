@@ -17,7 +17,7 @@ export function Container({
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <div className="font-plex-mono text-[12px] uppercase tracking-[0.14em] text-[var(--oc-accent)]">
+    <div className="font-plex-mono text-[12px] uppercase tracking-[0.14em] text-[var(--oc-accent-text)]">
       {children}
     </div>
   );
@@ -33,7 +33,7 @@ export function ButtonPrimary({
   return (
     <Link
       href={href}
-      className="whitespace-nowrap rounded-lg bg-[var(--oc-accent)] px-6 py-[15px] text-[15px] font-semibold text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-hi)]"
+      className="whitespace-nowrap rounded-lg bg-[var(--oc-accent-fill)] px-6 py-[15px] text-[15px] font-semibold text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-fill-hi)]"
     >
       {children}
     </Link>
@@ -50,7 +50,7 @@ export function ButtonGhost({
   return (
     <Link
       href={href}
-      className="whitespace-nowrap rounded-lg border border-[var(--oc-line)] px-6 py-[15px] text-[15px] font-medium text-[var(--oc-ink2)] transition-colors hover:border-[var(--oc-muted4)] hover:bg-[var(--oc-panel2)]"
+      className="whitespace-nowrap rounded-lg border border-[var(--oc-muted4)] px-6 py-[15px] text-[15px] font-medium text-[var(--oc-ink2)] transition-colors hover:border-[var(--oc-muted3)] hover:bg-[var(--oc-panel2)]"
     >
       {children}
     </Link>

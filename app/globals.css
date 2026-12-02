@@ -252,6 +252,12 @@ html.light
   --oc-ok: #58d68d;
   --oc-warn: #f7c948;
   --oc-on-accent: #ffffff;
+  /* Accent-ийг 2 үүрэгт салгав (WCAG 1.4.3 AA): цагаан текст суух дэвсгэр
+     (fill: 5.44:1, hover 6.62:1) ба бараан дэвсгэр дээрх accent текст
+     (carbon 6.41:1, panel 4.89:1). --oc-accent-ийг dashboard хэрэглэдэг тул хөндөөгүй. */
+  --oc-accent-fill: #c0392b;
+  --oc-accent-fill-hi: #a93226;
+  --oc-accent-text: #f1948a;
   /* Ажлын хувиарын салбар бүрийн өнгө — салбарын индексээр ээлжлэн. */
   --oc-b1: #ec7063;
   --oc-b2: #f7c948;
@@ -281,6 +287,9 @@ html.light .landing-ops {
   --oc-accent: #c0392b;
   --oc-accent-hi: #e74c3c;
   --oc-on-accent: #ffffff;
+  --oc-accent-fill: #c0392b;
+  --oc-accent-fill-hi: #a93226;
+  --oc-accent-text: #c0392b;
   --oc-ok: #1e8449;
   --oc-warn: #9a6700;
   --oc-b1: #c0392b;
@@ -293,6 +302,14 @@ html.light .landing-ops {
   --select-option-active-bg: rgba(192, 57, 43, 0.12);
   --filter-active-border: rgba(192, 57, 43, 0.4);
   --filter-active-bg: rgba(192, 57, 43, 0.12);
+}
+/* Нүүр хуудас (/) — жижиг туслах текстэд (12–13px) muted3 хэрэглэгддэг тул
+   AA 4.5:1-ийг хангах утга. Dashboard-ийн muted3-ийг хөндөхгүйн тулд scoped. */
+.landing-home {
+  --oc-muted3: #a2aeb0; /* panel 4.82, carbon > 6 */
+}
+html.light .landing-home {
+  --oc-muted3: #5f6b6d; /* carbon 4.80, panel 5.51 */
 }
 
 /* Sidebar — дизайн дээр хоёр горимд хоёуланд нь шөнийн хөх (Midnight).
@@ -526,7 +543,8 @@ html.light .light-only { display: block; }
   width: max-content;
   animation: logo-marquee var(--marquee-duration, 40s) linear infinite;
 }
-.logo-marquee:hover .logo-marquee-track {
+.logo-marquee:hover .logo-marquee-track,
+.logo-marquee.logo-marquee-paused .logo-marquee-track {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {

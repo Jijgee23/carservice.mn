@@ -6,11 +6,16 @@ const PERSONAS = [
     role: "Сервисийн эзэн",
     title: "Олон салбараа нэг дороос удирд",
     desc: "Орлого, ачаалал, нөөц, ажилчдын гүйцэтгэлийг бодит цагт хяна. Шийдвэрээ өгөгдөл дээр тулгуурлан гарга.",
+    links: [
+      { href: "/page/signup", label: "Үнэгүй бүртгүүлэх" },
+      { href: "/page/quote", label: "Олон салбарт үнийн санал авах" },
+    ],
   },
   {
     role: "Менежер / Мастер",
     title: "Өдрийн ажлын явц гартаа",
     desc: "Засварын хуудас, машины түүх, ашиглах сэлбэг — гар утаснаасаа л шууд харна. Урт жагсаалт хэвлэхээ боль.",
+    links: [{ href: "/page/login", label: "Ажилтнаар нэвтрэх" }],
   },
   {
     role: "Үйлчлүүлэгч",
@@ -37,7 +42,7 @@ export function Personas() {
             key={p.role}
             className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] px-9 py-[34px]"
           >
-            <div className="font-plex-mono text-[12px] uppercase tracking-[0.14em] text-[var(--oc-accent)]">
+            <div className="font-plex-mono text-[12px] uppercase tracking-[0.14em] text-[var(--oc-accent-text)]">
               {p.role}
             </div>
             <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-[var(--oc-ink)]">
@@ -50,9 +55,9 @@ export function Personas() {
                   <Link
                     key={l.href}
                     href={l.href}
-                    className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                   >
-                    <span className="font-plex-mono">→</span>
+                    <span aria-hidden="true" className="font-plex-mono">→</span>
                     {l.label}
                   </Link>
                 ))}

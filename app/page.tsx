@@ -40,11 +40,18 @@ export default async function LandingPage() {
   const phones = await getContactPhones();
   return (
     <div
-      className={`${plexSans.variable} ${plexMono.variable} landing-ops relative flex flex-col min-h-screen overflow-x-clip`}
+      className={`${plexSans.variable} ${plexMono.variable} landing-ops landing-home relative flex flex-col min-h-screen overflow-x-clip`}
     >
+      {/* Гарын хэрэглэгч role bar + nav-ын 10+ tab-ыг алгасах (WCAG 2.4.1). */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--oc-accent-fill)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--oc-on-accent)]"
+      >
+        Үндсэн агуулга руу алгасах
+      </a>
       <RoleLoginBar />
       <Nav />
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         <Hero />
         <Stats />
         <Personas />

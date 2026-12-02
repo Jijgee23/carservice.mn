@@ -13,6 +13,8 @@ export type PlanCardData = {
   price: string;
   period: string;
   features: string[];
+  /** Туршилт/үнэгүй нөхцөлийн мөр (CTA-ийн доор); null бол харуулахгүй. */
+  trialNote: string | null;
 };
 
 const INITIAL_VISIBLE_COUNT = 5;
@@ -44,7 +46,7 @@ export function PricingCards({ plans }: { plans: PlanCardData[] }) {
             <div className="flex items-center justify-between gap-2">
               <div className="text-[18px] font-semibold text-[var(--oc-ink2)]">{p.name}</div>
               {p.highlighted ? (
-                <span className="shrink-0 rounded bg-[var(--oc-accent)] px-2.5 py-1 font-plex-mono text-[11.5px] tracking-[0.06em] text-[var(--oc-on-accent)]">
+                <span className="shrink-0 rounded bg-[var(--oc-accent-fill)] px-2.5 py-1 font-plex-mono text-[11.5px] tracking-[0.06em] text-[var(--oc-on-accent)]">
                   ХАМГИЙН ТОХИРОМЖТОЙ
                 </span>
               ) : null}
@@ -55,8 +57,7 @@ export function PricingCards({ plans }: { plans: PlanCardData[] }) {
 
             {/* Үнэ */}
             <div className="mt-[22px] font-plex-mono text-[32px] font-semibold text-[var(--oc-ink)]">
-                {/* Захиалгат */}
-              {p.price} 
+              {p.price}
               {p.period ? (
                 <span className="text-[15px] font-normal text-[var(--oc-muted3)]"> {p.period}</span>
               ) : null}
@@ -67,18 +68,21 @@ export function PricingCards({ plans }: { plans: PlanCardData[] }) {
               href={p.href}
               className={
                 p.highlighted
-                  ? "mt-[26px] block rounded-lg bg-[var(--oc-accent)] py-3 text-center text-[14.5px] font-semibold text-[var(--oc-on-accent)] hover:bg-[var(--oc-accent-hi)]"
-                  : "mt-[26px] block rounded-lg border border-[var(--oc-line)] py-3 text-center text-[14.5px] font-semibold text-[var(--oc-ink2)] hover:border-[var(--oc-muted4)] hover:bg-[var(--oc-panel2)]"
+                  ? "mt-[26px] block rounded-lg bg-[var(--oc-accent-fill)] py-3 text-center text-[14.5px] font-semibold text-[var(--oc-on-accent)] hover:bg-[var(--oc-accent-fill-hi)]"
+                  : "mt-[26px] block rounded-lg border border-[var(--oc-muted4)] py-3 text-center text-[14.5px] font-semibold text-[var(--oc-ink2)] hover:border-[var(--oc-muted4)] hover:bg-[var(--oc-panel2)]"
               }
             >
-              {/* {p.cta} */} 30 хоног үнэгүй турших
+              {p.cta}
             </Link>
+            {p.trialNote ? (
+              <p className="mt-2 text-center text-[12.5px] text-[var(--oc-muted2)]">{p.trialNote}</p>
+            ) : null}
 
             {/* Боломжуудын жагсаалт (flex-1 нь үлдсэн зайг дүүргэж товчийг доор тэгшилнэ) */}
             <ul className="mt-[22px] flex flex-1 flex-col gap-2.5 text-[14.5px]">
               {visibleFeatures.map((f) => (
                 <li key={f} className="flex items-start gap-2 text-[var(--oc-muted)]">
-                  <span className="mt-0.5 text-[var(--oc-accent)]">✓</span>
+                  <span aria-hidden="true" className="mt-0.5 text-[var(--oc-accent-text)]">✓</span>
                   <span>{f}</span>
                 </li>
               ))}

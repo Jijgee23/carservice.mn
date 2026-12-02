@@ -6,6 +6,35 @@ CARCARE.MN — Хөгжүүлэлтийн түүх (Dev history)
 
 
 ------------------------------------------------------------------------
+2026-12-02  ·  суурь commit d5e4c1a (feat(system): unified audit log page for all tenants and system staff)
+------------------------------------------------------------------------
+
+Нүүр хуудас (/) — UI/UX аудитын засварууд (аудит: Claude Docs «CarCare landing page — UI/UX аудит»)
+------------------------------------------------------------------------
+- Үнийн карт: CTA бүгд «30 хоног үнэгүй турших» hardcode байсныг PLAN_META.cta болгов;
+  CTA-ийн доор туршилтын мөрийг PlanTrialSetting-ээс (loadTrialSettings) — идэвхгүй бол харуулахгүй,
+  Энгийн багцад «Хугацаагүй үнэгүй».
+- Үнэгүй багцын нэрийг «Энгийн» болгож нэгтгэв (hero/CTA banner/FAQ «Үндсэн», «Эхлэл» байсан).
+- Stats + hero pill: hardcode «100+ / 5,000+ / 30+ / 4.9★»-ийн оронд бодит DB тоо
+  (app/_components/landing-stats.ts: нийтийн tenant, сүүлийн 30 хоногийн засварын хуудас,
+  машины марк, үнэлгээ ≥10 бол дундаж). 0 утгатай үзүүлэлт нуугдана. <dl> семантик.
+  Hero mock «live» → «Жишээ», role="img". Hero CTA 3 → 2.
+- Контраст (WCAG 1.4.3): шинэ token --oc-accent-fill (#c0392b) / -fill-hi (#a93226) /
+  --oc-accent-text (dark #f1948a, light #c0392b) — --oc-accent-ийг dashboard хэрэглэдэг тул хөндөөгүй.
+  Primary товч, badge, FAQ идэвхтэй tab, eyebrow, persona холбоос, hover өнгө шилжив.
+  .landing-home (зөвхөн /) дээр --oc-muted3 (dark #a2aeb0, light #5f6b6d). Copyright → muted2.
+- Footer marquee: white/25, white/50 hardcode (light горимд 1.00:1 үл харагдана) → --oc-* token;
+  «Зогсоох/Үргэлжлүүлэх» товч (logo-marquee-frame.tsx, WCAG 2.2.2), давталт aria-hidden +
+  sr-only жагсаалт нэг удаа.
+- A11y: skip link «Үндсэн агуулга руу алгасах» + <main id="main">; FAQ tabs ARIA (aria-controls,
+  aria-labelledby, ←/→/Home/End); mobile цэс Escape + focus удирдлага, «Ажилтан/Хэрэглэгч нэвтрэх»
+  тус тусдаа; role bar холбоос py-2, «|» aria-hidden; social icon 44×44; ghost товчны хүрээ тод.
+- Persona: эзэн/менежер картад CTA. CTA banner mailto hardcode → /page/quote «Үнийн санал авах».
+  FAQ: «Mongolia» → «Монгол», хөтчийн тайлбар.
+- Шалгалт: tsc OK, eslint OK, локал dev (port 4000) дээр / 200, өөрчлөлтүүд HTML-д орсныг шалгав.
+
+
+------------------------------------------------------------------------
 2026-12-01  ·  суурь commit 4652782 (fix(api): app service-key list matches web /book)
 ------------------------------------------------------------------------
 

@@ -11,13 +11,13 @@ export function CtaBanner() {
               Сервисээ дараагийн түвшинд гарга
             </h2>
             <p className="mt-3.5 max-w-[560px] text-[16px] leading-relaxed text-[var(--oc-muted)]">
-              Үндсэн багцаар үнэгүй эхлээрэй — төлбөртэй багц бүрийг 30 хоног үнэгүй туршина. Карт хэрэггүй.
+              Энгийн багцаар үнэгүй эхлээрэй — төлбөртэй багцыг үнэгүй туршиж үзнэ. Карт хэрэггүй.
             </p>
           </div>
           <div className="flex flex-wrap shrink-0 gap-3">
             <ButtonPrimary href="/page/signup">Үнэгүй эхлүүлэх</ButtonPrimary>
             <ButtonGhost href="/page/guide">Гарын авлага үзэх</ButtonGhost>
-            <ButtonGhost href="mailto:contact@infosystems.mn">Борлуулалттай ярих</ButtonGhost>
+            <ButtonGhost href="/page/quote">Үнийн санал авах</ButtonGhost>
           </div>
         </div>
       </div>

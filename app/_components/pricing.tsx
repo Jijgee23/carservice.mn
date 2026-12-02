@@ -1,5 +1,7 @@
 import { planFeatureLines } from "@/lib/plan-modules";
 import { getEnabledModules } from "@/lib/plan-modules-server";
+import { loadTrialSettings } from "@/lib/plan-trials";
+import { prisma } from "@/lib/prisma";
 import { setBypassContext } from "@/lib/tenant-context";
 import { Container, Eyebrow } from "./landing-ops-ui";
 import { PricingCards, type PlanCardData } from "./pricing_card";
@@ -47,7 +49,10 @@ const PLAN_META: Record<
 
 export async function Pricing() {
   setBypassContext();
-  const planModules = await Promise.all(PLAN_ORDER.map((p) => getEnabledModules(p)));
+  const [planModules, trials] = await Promise.all([
+    Promise.all(PLAN_ORDER.map((p) => getEnabledModules(p))),
+    loadTrialSettings(prisma),
+  ]);
   const modulesByPlan = new Map(PLAN_ORDER.map((p, i) => [p, planModules[i]]));
 
   const plans: PlanCardData[] = PLAN_ORDER.map((plan) => {
@@ -60,6 +65,14 @@ export async function Pricing() {
 
     const featureList = planFeatureLines(modulesByPlan.get(plan) ?? new Set());
 
+    // Туршилтын мэдээллийг super admin-ий тохиргооноос (PlanTrialSetting) — hardcode биш.
+    const trial = plan === "FREE" ? null : trials[plan];
+    const trialNote = trial?.enabled
+      ? `${trial.days} хоног үнэгүй туршина · карт шаардахгүй`
+      : plan === "FREE"
+        ? "Хугацаагүй үнэгүй · карт шаардахгүй"
+        : null;
+
     return {
       key: plan,
       name: meta.name,
@@ -70,6 +83,7 @@ export async function Pricing() {
       price,
       period,
       features: featureList,
+      trialNote,
     };
   });
 
