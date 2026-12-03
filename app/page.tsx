@@ -40,7 +40,7 @@ export default async function LandingPage() {
   const phones = await getContactPhones();
   return (
     <div
-      className={`${plexSans.variable} ${plexMono.variable} landing-ops landing-home relative flex flex-col min-h-screen overflow-x-clip`}
+      className={`${plexSans.variable} ${plexMono.variable} landing-ops relative flex flex-col min-h-screen overflow-x-clip`}
     >
       {/* Гарын хэрэглэгч role bar + nav-ын 10+ tab-ыг алгасах (WCAG 2.4.1). */}
       <a

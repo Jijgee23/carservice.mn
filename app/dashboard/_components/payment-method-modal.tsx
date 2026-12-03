@@ -369,6 +369,12 @@ function FullDetail(props: FullProps & { row: Row }) {
           return;
         }
         if (method === "CARD") {
+          // Илүү төлөлтийг POS алхмаас ӨМНӨ таслана — server дараа нь татгалзвал
+          // кассчин картыг «уншуулчихаад» алдаа авдаг байсан (UI/UX аудит Z-21).
+          if (changeBase !== undefined && amountNum > changeBase) {
+            setError(`Картаар үлдэгдлээс (${formatPriceInput(String(changeBase))}₮) их дүн төлөх боломжгүй.`);
+            return;
+          }
           setError(null);
           setPos(true);
           return;
@@ -409,7 +415,7 @@ function FullDetail(props: FullProps & { row: Row }) {
       ) : null}
       {method === "OTHER" && otherNote ? <p className="text-xs text-[var(--oc-muted3)]">{otherNote}</p> : null}
       {extraFields}
-      {error ? <p className="text-xs text-red-400 light:text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="text-xs text-red-400 light:text-red-600">{error}</p> : null}
       <Btn type="submit" size="md" disabled={pending || Boolean(recordBlockedNotice) || (method === "CARD" && !amountOk)}>
         {method === "CARD" ? "POS-оор төлөх" : pending ? "Бүртгэж..." : "Бүртгэх"}
       </Btn>

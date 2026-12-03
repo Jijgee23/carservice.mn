@@ -17,7 +17,7 @@ type ServerAction = (formData: FormData) => ConfirmActionResult | Promise<Confir
 
 const FALLBACK_ERROR = "Үйлдэл амжилтгүй боллоо. Дахин оролдоно уу.";
 
-function ConfirmationDialog({
+export function ConfirmationDialog({
   open,
   title,
   message,
@@ -34,14 +34,21 @@ function ConfirmationDialog({
 }) {
   const titleId = useId();
   const messageId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    // Нээгдэхэд focus-ыг аюулгүй «Болих» товч руу; хаагдахад өмнөх элемент рүү буцаана (WCAG 2.4.3).
+    const previous = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") onCancel();
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previous && document.contains(previous)) previous.focus();
+    };
   }, [open, onCancel]);
 
   if (!open || typeof document === "undefined") return null;
@@ -95,6 +102,7 @@ function ConfirmationDialog({
         </div>
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onCancel}
             className="rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-3.5 py-2 text-sm text-[var(--oc-muted)] transition-colors hover:bg-[var(--oc-line2)] hover:text-[var(--oc-ink)]"
@@ -104,7 +112,7 @@ function ConfirmationDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className="rounded-lg bg-[var(--oc-accent)] px-3.5 py-2 text-sm font-medium text-[var(--oc-on-accent)] transition-colors hover:opacity-90"
+            className="rounded-lg bg-[var(--oc-accent-fill)] px-3.5 py-2 text-sm font-medium text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-fill-hi)]"
           >
             {confirmLabel}
           </button>
@@ -136,6 +144,8 @@ export function ConfirmForm({
   onSubmitConfirmed?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Action ажиллаж байх үед доторх товчнуудыг түгжиж давхар илгээлтээс сэргийлнэ (UI/UX аудит Z-30).
+  const [running, setRunning] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const confirmedRef = useRef(false);
   const toast = useOptionalToast();
@@ -145,12 +155,15 @@ export function ConfirmForm({
   // мессеж болно. redirect/notFound-г Next-д буцааж шиднэ.
   async function run(formData: FormData) {
     let message: string | null = null;
+    setRunning(true);
     try {
       const result = await action(formData);
       if (result && typeof result === "object" && result.error) message = result.error;
     } catch (error) {
       unstable_rethrow(error);
       message = FALLBACK_ERROR;
+    } finally {
+      setRunning(false);
     }
     // Action дууссаны дараа л хаана — submit үед хаавал (жишээ нь row menu)
     // form unmount болж action огт илгээгдэхгүй байсан.
@@ -165,6 +178,10 @@ export function ConfirmForm({
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
+    if (running) {
+      event.preventDefault();
+      return;
+    }
     if (!enabled || confirmedRef.current) {
       confirmedRef.current = false;
       return;
@@ -181,8 +198,10 @@ export function ConfirmForm({
 
   return (
     <>
-      <form ref={formRef} action={run} className={className} onSubmit={onSubmit}>
-        {children}
+      <form ref={formRef} action={run} className={className} onSubmit={onSubmit} aria-busy={running || undefined}>
+        <fieldset disabled={running} className="contents">
+          {children}
+        </fieldset>
       </form>
       <ConfirmationDialog
         open={open}

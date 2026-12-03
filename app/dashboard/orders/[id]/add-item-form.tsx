@@ -261,6 +261,14 @@ function FormContent({
         : catalogPick
           ? description.trim().length > 0
           : Boolean(serviceId);
+  // «+ Мөр нэмэх» идэвхгүй үед юу дутуу байгааг хэлнэ (аудит Z-18).
+  const submitHint = canSubmit
+    ? null
+    : tab === "diagnostic"
+      ? "Оношилгооны загвар сонгоно уу"
+      : tab === "custom" || catalogPick
+        ? "Нэр оруулна уу"
+        : "Жагсаалтаас сонгоно уу";
 
   const TABS: Tab[] = ["labor", "diagnostic", "part", "custom"];
   const tabEnabled: Record<Tab, boolean> = {
@@ -301,7 +309,7 @@ function FormContent({
       <button
         type="button"
         onClick={() => openCatalog("")}
-        className="mt-1 text-xs text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+        className="mt-1 text-xs text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
       >
         Олдохгүй байна уу? Мэдээллийн сангаас хайх
       </button>
@@ -366,9 +374,10 @@ function FormContent({
                   setDescription(e.target.value);
                 }}
                 placeholder="Нэр"
+                aria-label="Нэр"
                 className={`auth-input pr-24 ${fe.description || fe.serviceId ? "border-red-500/50" : ""}`}
               />
-              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded bg-[var(--oc-accent)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--oc-accent)]">
+              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded bg-[var(--oc-accent)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--oc-accent-text)]">
                 Нэгдсэн сан
               </span>
             </div>
@@ -383,7 +392,7 @@ function FormContent({
               <button
                 type="button"
                 onClick={() => openCatalog("")}
-                className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
               >
                 Сангаас дахин хайх
               </button>
@@ -393,7 +402,7 @@ function FormContent({
                   setDismissed(true);
                   resetPick();
                 }}
-                className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
               >
                 Болих
               </button>
@@ -494,6 +503,7 @@ function FormContent({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Нэр (жишээ: Тосны солилт)"
+                aria-label="Нэр"
                 className={`auth-input ${fe.description ? "border-red-500/50" : ""}`}
               />
               {fe.description ? (
@@ -514,6 +524,7 @@ function FormContent({
               setQuantity(e.target.value);
             }}
             placeholder="Тоо"
+            aria-label="Тоо ширхэг"
             className={`auth-input ${fe.quantity ? "border-red-500/50" : ""}`}
           />
           {fe.quantity ? (
@@ -539,6 +550,7 @@ function FormContent({
               onChange={(e) => setUnitPrice(liveFormatPriceInput(e.target.value))}
               onBlur={(e) => setUnitPrice(formatPriceInput(e.target.value))}
               placeholder="Нэгж үнэ"
+              aria-label="Нэгж үнэ (₮)"
               className={`auth-input pr-7 ${canChangePrice ? "" : "opacity-70 cursor-not-allowed"} ${fe.unitPrice ? "border-red-500/50" : ""}`}
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[var(--oc-muted3)]">
@@ -558,9 +570,21 @@ function FormContent({
         </p>
       ) : null}
 
-      <Btn type="submit" disabled={pending || !canSubmit} size="sm" className="self-end">
-        {pending ? "Нэмж байна..." : "+ Мөр нэмэх"}
-      </Btn>
+      <div className="flex items-center justify-end gap-3 self-end">
+        {submitHint && !pending ? (
+          <span id="add-item-hint" className="text-xs text-[var(--oc-muted3)]">
+            {submitHint}
+          </span>
+        ) : null}
+        <Btn
+          type="submit"
+          disabled={pending || !canSubmit}
+          size="sm"
+          aria-describedby={submitHint && !pending ? "add-item-hint" : undefined}
+        >
+          {pending ? "Нэмж байна..." : "+ Мөр нэмэх"}
+        </Btn>
+      </div>
     </form>
   );
 }

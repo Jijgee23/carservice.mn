@@ -9,6 +9,7 @@ import {
 } from "@/app/_actions/order-payments";
 import Link from "next/link";
 import { Btn } from "@/app/_components/landing-ops-ui";
+import { ConfirmationDialog } from "@/app/_components/confirm-form";
 import { NO_OPEN_SESSION_REASON, NoOpenSessionNotice } from "../../cash/session-warning";
 import { PaymentMethodModal, choiceBankValue, type PaymentAccountOption, type PaymentChoice } from "../../_components/payment-method-modal";
 import { QPayPanel, type PendingOrderPayment } from "./qpay-widget";
@@ -40,25 +41,55 @@ function ReverseButton({ orderId, payment, sessionOpen }: { orderId: string; pay
     reverseOrderPaymentAction,
     null,
   );
+  // Төлбөр буцаах нь кассын бүртгэл, үлдэгдлийг өөрчилдөг санхүүгийн үйлдэл тул
+  // илгээхээс өмнө заавал баталгаажуулна (WCAG 3.3.4; UI/UX аудит Z-02).
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmedRef = useRef(false);
   const sessionLocked = Boolean(payment.locked);
+  const methodLabel = ORDER_PAYMENT_METHOD_LABEL[payment.method] ?? payment.method;
   return (
-    <form action={formAction} className="shrink-0 flex flex-col items-end">
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={(e) => {
+        if (confirmedRef.current) {
+          confirmedRef.current = false;
+          return;
+        }
+        e.preventDefault();
+        setConfirmOpen(true);
+      }}
+      className="shrink-0 flex flex-col items-end"
+    >
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="paymentId" value={payment.id} />
       <button
         type="submit"
         disabled={sessionLocked || pending || !sessionOpen}
-        title={sessionLocked ? CLOSED_SESSION_LOCKED_HINT : !sessionOpen ? NO_OPEN_SESSION_REASON : "Бүртгэлийг цуцлах"}
-        className="shrink-0 text-[var(--oc-muted4)] hover:text-red-400 light:hover:text-red-600 transition-colors disabled:opacity-50 disabled:hover:text-[var(--oc-muted4)]"
+        title={sessionLocked ? CLOSED_SESSION_LOCKED_HINT : !sessionOpen ? NO_OPEN_SESSION_REASON : "Төлбөрийн бүртгэлийг буцаах"}
+        className="shrink-0 min-h-6 rounded px-1.5 text-[var(--oc-muted2)] hover:text-red-400 light:hover:text-red-600 transition-colors disabled:opacity-50 disabled:hover:text-[var(--oc-muted2)]"
       >
-        Цуцлах
+        {pending ? "Буцааж байна…" : "Цуцлах"}
       </button>
+      <ConfirmationDialog
+        open={confirmOpen}
+        title="Төлбөр буцаах уу?"
+        message={`${formatTugrik(payment.amount)} (${methodLabel}) төлбөрийн бүртгэлийг цуцална. Кассын бүртгэл болон захиалгын үлдэгдэл өөрчлөгдөнө.`}
+        confirmLabel="Тийм, буцаах"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          confirmedRef.current = true;
+          setConfirmOpen(false);
+          formRef.current?.requestSubmit();
+        }}
+      />
       {sessionLocked ? (
-        <span className="max-w-[14rem] text-right text-[10px] text-[var(--oc-muted4)]">{CLOSED_SESSION_LOCKED_HINT}</span>
+        <span className="max-w-[14rem] text-right text-[10px] text-[var(--oc-muted3)]">{CLOSED_SESSION_LOCKED_HINT}</span>
       ) : !sessionOpen ? (
         <NoOpenSessionNotice className="max-w-[14rem] text-right" />
       ) : state && !state.ok && state.message ? (
-        <span className="max-w-[14rem] text-right text-red-400 light:text-red-600">{state.message}</span>
+        <span role="alert" className="max-w-[14rem] text-right text-red-400 light:text-red-600">{state.message}</span>
       ) : null}
     </form>
   );
@@ -169,29 +200,29 @@ export function OrderPaymentsList({
                 >
                   {formatTugrik(p.amount)}
                 </span>
-                <span className="shrink-0 text-[var(--oc-muted4)] whitespace-nowrap">
+                <span className="shrink-0 text-[var(--oc-muted3)] whitespace-nowrap">
                   {fmtDateTime(p.createdAt)}
                 </span>
                 {p.bankLabel ? (
-                  <span className="shrink-0 text-[var(--oc-muted4)]">{p.bankLabel}</span>
+                  <span className="shrink-0 text-[var(--oc-muted3)]">{p.bankLabel}</span>
                 ) : null}
                 {p.settlementId ? (
                   <Link
                     href={`/dashboard/cash/settlements/${p.settlementId}`}
-                    className="shrink-0 text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] transition-colors"
+                    className="shrink-0 text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                   >
                     Нэгдсэн тооцоо
                   </Link>
                 ) : null}
                 {p.status === "CANCELLED" ? (
-                  <span className="shrink-0 text-[var(--oc-muted4)]">
+                  <span className="shrink-0 text-[var(--oc-muted3)]">
                     · {ORDER_PAYMENT_STATUS_LABEL.CANCELLED}
                   </span>
                 ) : null}
               </div>
               {canReverse && p.status === "PAID" ? (
                 p.settlementId ? (
-                  <span className="max-w-[14rem] shrink-0 text-right text-[10px] text-[var(--oc-muted4)]">{SETTLEMENT_LOCKED_HINT}</span>
+                  <span className="max-w-[14rem] shrink-0 text-right text-[10px] text-[var(--oc-muted3)]">{SETTLEMENT_LOCKED_HINT}</span>
                 ) : (
                   <ReverseButton orderId={orderId} payment={p} sessionOpen={cashSessionOpen} />
                 )
@@ -202,7 +233,7 @@ export function OrderPaymentsList({
       ) : null}
 
       {lastChange ? (
-        <p className="text-xs text-emerald-500">Хариулт өгөх: {formatTugrik(lastChange)}</p>
+        <p role="status" className="text-xs font-semibold text-emerald-300 light:text-emerald-700">Хариулт өгөх: {formatTugrik(lastChange)}</p>
       ) : null}
 
       {(canRecord && hasRemaining) || qpayAvailable ? (

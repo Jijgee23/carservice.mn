@@ -285,14 +285,14 @@ export function OrderItems({
                         {it.kind === "DIAGNOSTIC" && it.diagnosticReportId ? (
                           <Link
                             href={`/dashboard/diagnostics/reports/${it.diagnosticReportId}`}
-                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] transition-colors"
+                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                           >
                             Тайлан үзэх →
                           </Link>
                         ) : needsReport && !cancelled && orderStarted && canEdit ? (
                           <Link
                             href={`/dashboard/orders/${orderId}/diagnostics/new?itemId=${it.id}`}
-                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] transition-colors"
+                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                           >
                             Бөглөх →
                           </Link>
@@ -372,7 +372,7 @@ export function OrderItems({
                                 type="submit"
                                 aria-label={`"${it.description}" мөрийг цуцлах`}
                                 title="Цуцлах"
-                                className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-lg inline-flex items-center justify-center text-[var(--oc-muted4)] hover:text-red-400 hover:bg-red-500/10 light:hover:text-red-600 transition-colors"
+                                className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-lg inline-flex items-center justify-center text-[var(--oc-muted3)] hover:text-red-400 hover:bg-red-500/10 light:hover:text-red-600 transition-colors"
                               >
                                 <svg
                                   width="13"
@@ -406,7 +406,7 @@ export function OrderItems({
       <div className="px-5 py-4 bg-[var(--oc-panel2)] border-t border-[var(--oc-line)]">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-[var(--oc-ink)]">Нийт дүн</span>
-          <span className="font-plex-mono text-lg font-bold text-[var(--oc-accent)] tabular-nums">
+          <span className="font-plex-mono text-lg font-bold text-[var(--oc-ink)] tabular-nums">
             {formatTugrik(grandTotal)}
           </span>
         </div>
@@ -567,8 +567,9 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${active
-        ? "bg-[var(--oc-accent)] text-[var(--oc-on-accent)]"
+        ? "bg-[var(--oc-accent-fill)] text-[var(--oc-on-accent)]"
         : "text-[var(--oc-muted2)] hover:text-[var(--oc-ink2)] hover:bg-white/[0.05]"
         }`}
     >

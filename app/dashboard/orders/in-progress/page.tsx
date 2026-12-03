@@ -8,7 +8,6 @@ import { requireUser } from "@/lib/auth";
 import { getBranchVisibility } from "@/lib/branch-visibility";
 import { canView, workingBranchScopeId } from "@/lib/auth/roles";
 import { orderReadWhere } from "@/lib/auth/order-access";
-import { ORDER_STATUS_BADGE, ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/orders";
 import { buildMeta, getPageInfo } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
@@ -92,7 +91,6 @@ export default async function InProgressOrdersPage({
         ) : (
           <div className="divide-y divide-[var(--oc-line)] overflow-auto flex-1 min-h-0">
             {orders.map((o) => {
-              const status = o.status as OrderStatus;
               // Сэлбэг (PART) мөрүүд явцгүй тул тооцоололд оролцохгүй.
               const activeItems = o.items.filter(
                 (it) => it.status !== "CANCELLED" && it.kind !== "PART",
@@ -100,10 +98,11 @@ export default async function InProgressOrdersPage({
               const completedCount = activeItems.filter(
                 (it) => it.status === "COMPLETED",
               ).length;
-              const percent =
-                activeItems.length > 0
-                  ? Math.round((completedCount / activeItems.length) * 100)
-                  : 0;
+              // Зөвхөн сэлбэгтэй хуудсанд явцын мөр байхгүй — 0% биш «—» (аудит Z-33).
+              const hasTrackable = activeItems.length > 0;
+              const percent = hasTrackable
+                ? Math.round((completedCount / activeItems.length) * 100)
+                : 0;
               return (
                 <Link
                   key={o.id}
@@ -116,15 +115,10 @@ export default async function InProgressOrdersPage({
                     </span>
                     <span className="text-[var(--oc-muted2)] flex-1 min-w-0 truncate">
                       {o.customer.fullName}
-                      <span className="text-[var(--oc-muted4)]"> · {o.vehicle.plate}</span>
+                      <span className="text-[var(--oc-muted3)]"> · {o.vehicle.plate}</span>
                       {showBranch ? (
-                        <span className="text-[var(--oc-muted4)]"> · {o.branch.name}</span>
+                        <span className="text-[var(--oc-muted3)]"> · {o.branch.name}</span>
                       ) : null}
-                    </span>
-                    <span
-                      className={`hidden sm:inline shrink-0 rounded-full px-2 py-0.5 font-plex-mono text-[11px] ${ORDER_STATUS_BADGE[status]}`}
-                    >
-                      {ORDER_STATUS_LABEL[status]}
                     </span>
                     <span className="font-plex-mono text-[var(--oc-muted3)] text-xs shrink-0 w-[7.5rem] text-right">
                       {o.updatedAt.toLocaleString("mn-MN", {
@@ -137,7 +131,15 @@ export default async function InProgressOrdersPage({
                     </span>
                   </div>
                   <div className="mt-2 flex items-center gap-2">
-                    <div className="flex-1 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      role="progressbar"
+                      aria-label={`#${o.number} явц`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={hasTrackable ? percent : undefined}
+                      aria-valuetext={hasTrackable ? `${completedCount}/${activeItems.length} ажил дууссан` : "Явц тооцох ажил алга"}
+                      className="flex-1 h-1.5 rounded-full bg-white/[0.06] overflow-hidden"
+                    >
                       <div
                         className={`h-full rounded-full transition-[width] duration-300 ${
                           percent >= 100 ? "bg-emerald-500" : "bg-[var(--oc-accent)]"
@@ -152,7 +154,7 @@ export default async function InProgressOrdersPage({
                           : "text-[var(--oc-muted3)]"
                       }`}
                     >
-                      {percent}%
+                      {hasTrackable ? `${percent}%` : "—"}
                     </span>
                   </div>
                 </Link>

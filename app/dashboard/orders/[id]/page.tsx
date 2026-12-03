@@ -408,7 +408,7 @@ export default async function OrderDetailPage({
               {diagnosticTemplates.length === 0 && canEditOrder && diagnosticsInPlan ? (
                 <Link
                   href="/dashboard/services/diagnostics/new"
-                  className="shrink-0 text-xs text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                  className="shrink-0 text-xs text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
                 >
                   Загвар үүсгэх →
                 </Link>
@@ -425,7 +425,7 @@ export default async function OrderDetailPage({
                     className={`font-plex-mono text-xs font-semibold tabular-nums ${
                       progressPercent >= 100
                         ? "text-emerald-400 light:text-emerald-600"
-                        : "text-[var(--oc-accent)]"
+                        : "text-[var(--oc-accent-text)]"
                     }`}
                   >
                     {progressPercent}%
@@ -662,7 +662,7 @@ export default async function OrderDetailPage({
               <Row label="Үйлчлүүлэгч">
                 <Link
                   href={`/dashboard/customers/${order.customer.id}`}
-                  className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
                 >
                   {customerLabel(order.customer)}
                 </Link>
@@ -673,7 +673,7 @@ export default async function OrderDetailPage({
               <Row label="Машин">
                 <Link
                   href={`/dashboard/vehicles/${order.vehicle.id}`}
-                  className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
                 >
                   {order.vehicle.make} {order.vehicle.model}
                 </Link>

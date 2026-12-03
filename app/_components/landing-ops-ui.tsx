@@ -169,7 +169,7 @@ export function btnClass(variant: BtnVariant, size: BtnSize, className = ""): st
     size === "sm" ? "px-3 py-1.5 text-xs rounded-lg" : "px-4 py-2.5 text-sm rounded-lg";
   const variantCls =
     variant === "primary"
-      ? "bg-[var(--oc-accent)] hover:bg-[var(--oc-accent-hi)] text-[var(--oc-on-accent)] font-semibold"
+      ? "bg-[var(--oc-accent-fill)] hover:bg-[var(--oc-accent-fill-hi)] text-[var(--oc-on-accent)] font-semibold"
       : variant === "danger"
         ? "bg-red-500/15 hover:bg-red-500/25 text-red-400 light:text-red-600 border border-red-500/30 font-medium"
         : "border border-[var(--oc-line)] hover:border-[var(--oc-line2)] hover:bg-[var(--oc-panel2)] text-[var(--oc-ink2)] font-medium";

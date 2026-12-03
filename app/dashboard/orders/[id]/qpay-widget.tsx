@@ -46,7 +46,7 @@ export function QPayPanel({
         <p>QPay тохируулаагүй байна. QPay-ээр төлбөр авахын тулд тохиргоог хийнэ үү.</p>
         <a
           href="/dashboard/payment_methods"
-          className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] underline"
+          className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] underline"
         >
           QPay тохиргоо →
         </a>
@@ -118,6 +118,8 @@ function QRPanel({ pending }: { pending: PendingOrderPayment }) {
   const [checking, setChecking] = useState(false);
   const [paid, setPaid] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Цуцлах хүсэлт явж байх үед дахин дарахаас сэргийлнэ (UI/UX аудит Z-30).
+  const [cancelling, setCancelling] = useState(false);
   const stopRef = useRef(false);
   const router = useRouter();
 
@@ -152,18 +154,24 @@ function QRPanel({ pending }: { pending: PendingOrderPayment }) {
   }
 
   async function cancel() {
+    if (cancelling) return;
     stopRef.current = true;
+    setCancelling(true);
     const fd = new FormData();
     fd.set("paymentId", pending.id);
-    const res = await cancelOrderQPayPaymentAction(fd);
-    if (res.ok || res.refresh) {
-      // Soft refresh keeps the payment modal open; the panel re-renders without the pending QR.
-      router.refresh();
-      return;
+    try {
+      const res = await cancelOrderQPayPaymentAction(fd);
+      if (res.ok || res.refresh) {
+        // Soft refresh keeps the payment modal open; the panel re-renders without the pending QR.
+        router.refresh();
+        return;
+      }
+      // Provider cancel failed: the QR is still live at QPay, so keep the panel and show the reason.
+      stopRef.current = false;
+      setMsg(res.message ?? "QPay нэхэмжлэх цуцлахад алдаа гарлаа. Дахин оролдоно уу.");
+    } finally {
+      setCancelling(false);
     }
-    // Provider cancel failed: the QR is still live at QPay, so keep the panel and show the reason.
-    stopRef.current = false;
-    setMsg(res.message ?? "QPay нэхэмжлэх цуцлахад алдаа гарлаа. Дахин оролдоно уу.");
   }
 
   return (
@@ -198,12 +206,12 @@ function QRPanel({ pending }: { pending: PendingOrderPayment }) {
         </div>
       ) : null}
 
-      {msg ? (
-        <p className="text-[11px] text-[var(--oc-muted2)] text-center">{msg}</p>
-      ) : null}
+      <p role="status" aria-live="polite" className="text-[11px] text-[var(--oc-muted2)] text-center empty:hidden">
+        {msg}
+      </p>
 
       <div className="flex items-center gap-2">
-        <Btn type="button" onClick={check} disabled={checking || paid} size="sm">
+        <Btn type="button" onClick={check} disabled={checking || paid || cancelling} size="sm">
           {checking ? "Шалгаж..." : "Шалгах"}
         </Btn>
         <ConfirmButton
@@ -211,9 +219,10 @@ function QRPanel({ pending }: { pending: PendingOrderPayment }) {
           message="Энэ QPay төлбөрийн нэхэмжлэлийг цуцлах уу?"
           title="QPay нэхэмжлэл цуцлах"
           confirmLabel="Тийм, цуцлах"
-          className="text-xs text-[var(--oc-muted3)] hover:text-[var(--oc-ink2)] underline underline-offset-2"
+          disabled={cancelling || paid}
+          className="disabled:opacity-50 text-xs text-[var(--oc-muted3)] hover:text-[var(--oc-ink2)] underline underline-offset-2"
         >
-          Цуцлах
+          {cancelling ? "Цуцалж байна…" : "Цуцлах"}
         </ConfirmButton>
       </div>
     </div>

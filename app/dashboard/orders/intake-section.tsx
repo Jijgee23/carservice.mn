@@ -73,10 +73,13 @@ export function IntakeSection({
   const [signature, setSignature] = useState<string | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [savingSignature, setSavingSignature] = useState(false);
+  // Зурсан боловч «хадгалах» дараагүй гарын үсэг — илгээхэд чимээгүй алга болохгүйн
+  // тулд busy-д тооцож submit-ийг түгжинэ (UI/UX аудит Z-07).
+  const [signatureUnsaved, setSignatureUnsaved] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const busy = uploading !== null || savingSignature;
+  const busy = uploading !== null || savingSignature || (signatureUnsaved && !signature);
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -108,6 +111,7 @@ export function IntakeSection({
     setSavingSignature(true);
     try {
       setSignature(await stage(new File([blob], "signature.png", { type: "image/png" })));
+      setSignatureUnsaved(false);
       setErrors([]);
     } catch (err) {
       setErrors([err instanceof Error ? err.message : "Гарын үсэг хадгалж чадсангүй."]);
@@ -313,19 +317,19 @@ export function IntakeSection({
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- /uploads нь runtime файл */}
                 <img src={signature} alt="Гарын үсэг" className="h-20 rounded-md border border-[var(--oc-line)] bg-white" />
-                <button type="button" onClick={() => setSignature(null)} className="text-xs text-[var(--oc-muted2)] underline">
+                <button type="button" onClick={() => { setSignature(null); setSignatureUnsaved(false); }} className="text-xs text-[var(--oc-muted2)] underline">
                   Дахин зурах
                 </button>
               </div>
             ) : (
-              <SignaturePad onSave={onSignatureSaved} saving={savingSignature} />
+              <SignaturePad onSave={onSignatureSaved} saving={savingSignature} onDirtyChange={setSignatureUnsaved} />
             )}
           </div>
         </div>
       ) : null}
 
       {allErrors.length > 0 ? (
-        <ul className="text-xs text-red-500 flex flex-col gap-0.5">
+        <ul role="alert" className="text-xs text-red-400 light:text-red-600 flex flex-col gap-0.5">
           {allErrors.map((e, i) => (
             <li key={i}>{e}</li>
           ))}
@@ -335,10 +339,22 @@ export function IntakeSection({
   );
 }
 
-function SignaturePad({ onSave, saving }: { onSave: (blob: Blob) => void; saving: boolean }) {
+function SignaturePad({
+  onSave,
+  saving,
+  onDirtyChange,
+}: {
+  onSave: (blob: Blob) => void;
+  saving: boolean;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  function setDirty(next: boolean) {
+    setDirtyState(next);
+    onDirtyChange(next);
+  }
 
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
     const c = canvasRef.current!;
@@ -365,7 +381,7 @@ function SignaturePad({ onSave, saving }: { onSave: (blob: Blob) => void; saving
     const p = point(e);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
-    setDirty(true);
+    if (!dirty) setDirty(true);
   }
 
   function stop() {
@@ -414,6 +430,11 @@ function SignaturePad({ onSave, saving }: { onSave: (blob: Blob) => void; saving
           Арилгах
         </button>
       </div>
+      {dirty && !saving ? (
+        <p role="status" className="text-xs font-medium text-[var(--oc-warn)]">
+          Гарын үсгийг «Гарын үсэг хадгалах» товчоор хадгална уу — хадгалахаас өмнө хуудсыг үүсгэх боломжгүй.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { vehicleOwnerIsOrganization } from "@/lib/vehicles/owner-kind";
-import { Btn, BtnLink } from "@/app/_components/landing-ops-ui";
+import { BtnLink } from "@/app/_components/landing-ops-ui";
 import { requireUser } from "@/lib/auth";
 import { getBranchVisibility } from "@/lib/branch-visibility";
 import { canAssignOrders } from "@/lib/auth/order-access";
@@ -13,7 +13,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { safeNext } from "@/lib/safe-redirect";
-import { ORDER_FORM_ID, OrderForm } from "../order-form";
+import { OrderForm, OrderFormHeaderSubmit } from "../order-form";
 
 export const metadata = {
   title: "Шинэ засварын хуудас",
@@ -199,7 +199,7 @@ export default async function NewOrderPage({
           Засварын хуудас үүсгэхийн тулд эхлээд{" "}
           <Link
             href="/dashboard/branches/new"
-            className="text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] underline"
+            className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] underline"
           >
             салбараа бүртгэнэ үү
           </Link>
@@ -230,9 +230,7 @@ export default async function NewOrderPage({
           <BtnLink href={backTarget} variant="ghost">
             ← Буцах
           </BtnLink>
-          <Btn type="submit" form={ORDER_FORM_ID}>
-            Засварын хуудас үүсгэх
-          </Btn>
+          <OrderFormHeaderSubmit>Засварын хуудас үүсгэх</OrderFormHeaderSubmit>
         </div>
       </div>
 

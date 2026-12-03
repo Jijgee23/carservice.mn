@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   type OrderActionState,
   createOrderAction,
@@ -72,6 +72,36 @@ type Tech = {
   assignableBranchIds: string[];
 };
 export const ORDER_FORM_ID = "order-form";
+const ORDER_SUBMIT_ID = `${ORDER_FORM_ID}-submit`;
+
+/**
+ * Хуудасны толгой дахь «үүсгэх» товч. Өмнө нь `form=` атрибуттай хамгаалалтгүй
+ * submit байсан тул илгээж байх, зураг/гарын үсэг байршиж байх үед дахин
+ * илгээгдэж болдог байв (UI/UX аудит Z-03). Одоо доод (хамгаалалттай) submit
+ * товч руу click дамжуулж, түүний `disabled` төлвийг дагана. Submit биш тул
+ * Enter-ийн implicit submit ч хамгаалалттай доод товчоор явна.
+ */
+export function OrderFormHeaderSubmit({ children }: { children: ReactNode }) {
+  const [disabled, setDisabled] = useState(false);
+  useEffect(() => {
+    const target = document.getElementById(ORDER_SUBMIT_ID) as HTMLButtonElement | null;
+    if (!target) return;
+    const sync = () => setDisabled(target.disabled);
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(target, { attributes: true, attributeFilter: ["disabled"] });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <Btn
+      type="button"
+      disabled={disabled}
+      onClick={() => (document.getElementById(ORDER_SUBMIT_ID) as HTMLButtonElement | null)?.click()}
+    >
+      {children}
+    </Btn>
+  );
+}
 
 const FIELD_MW = "max-w-xs";
 
@@ -358,6 +388,20 @@ export function OrderForm({
     } finally {
       setCustomerRegistering(false);
     }
+  }
+
+  function submitVehicleDetails() {
+    if (!vehicleDetails || vehicleRegistering) return;
+    const make = detailMake.trim();
+    const model = detailModel.trim();
+    if (!make || !model) return;
+    void registerVehicle(vehicleDetails.plate, { make, model });
+  }
+
+  function onVehicleDetailsKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    submitVehicleDetails();
   }
 
   async function registerVehicle(plate: string, details?: { make: string; model: string }) {
@@ -719,8 +763,13 @@ export function OrderForm({
         </Field>
         {vehicleDetails ? (
           // Дугаараар мэдээлэл олдоогүй — марк/загвараа оруулаад бүртгэнэ.
-          <div className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl">
-            <p className="text-xs text-[var(--oc-muted3)]">
+          // Enter нь бүх захиалгыг биш, зөвхөн машиныг бүртгэнэ (UI/UX аудит Z-08).
+          <div
+            role="group"
+            aria-labelledby="vehicle-details-title"
+            className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl"
+          >
+            <p id="vehicle-details-title" className="text-xs text-[var(--oc-muted3)]">
               <span className="font-plex-mono font-semibold text-[var(--oc-ink)]">{vehicleDetails.plate}</span>{" "}
               · {vehicleDetails.reason}
             </p>
@@ -729,27 +778,25 @@ export function OrderForm({
                 aria-label="Марк"
                 value={detailMake}
                 onChange={(e) => setDetailMake(e.target.value)}
+                onKeyDown={onVehicleDetailsKeyDown}
                 placeholder="Марк (Toyota)"
+                autoFocus
                 className="auth-input max-w-[10rem]"
               />
               <input
                 aria-label="Загвар"
                 value={detailModel}
                 onChange={(e) => setDetailModel(e.target.value)}
+                onKeyDown={onVehicleDetailsKeyDown}
                 placeholder="Загвар (Prius)"
                 className="auth-input max-w-[10rem]"
               />
               <Btn
                 type="button"
                 disabled={vehicleRegistering || !detailMake.trim() || !detailModel.trim()}
-                onClick={() =>
-                  void registerVehicle(vehicleDetails.plate, {
-                    make: detailMake.trim(),
-                    model: detailModel.trim(),
-                  })
-                }
+                onClick={submitVehicleDetails}
               >
-                {vehicleRegistering ? "…" : "Бүртгэх"}
+                {vehicleRegistering ? "Бүртгэж байна…" : "Бүртгэх"}
               </Btn>
               <Btn type="button" variant="ghost" onClick={() => setVehicleDetails(null)}>
                 Болих
@@ -790,6 +837,7 @@ export function OrderForm({
             className={fieldMw}
           >
             <DurationHmInput
+              id="durationHours"
               defaultMinutes={null}
               values={durationValues}
               onValuesChange={setDurationValues}
@@ -837,11 +885,12 @@ export function OrderForm({
             return (
               <label
                 key={m.value}
-                className={`rounded-md border px-2.5 py-1.5 text-xs ${
+                // has-[:focus-visible] — sr-only radio-ийн гарын focus-ыг chip дээр харуулна (WCAG 2.4.7, аудит Z-19).
+                className={`inline-flex min-h-8 items-center rounded-md border px-2.5 py-1.5 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
                   disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
                 } ${
                   checked
-                    ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.08] text-[var(--oc-accent)]"
+                    ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.08] text-[var(--oc-accent-text)]"
                     : "border-[var(--oc-line)] text-[var(--oc-muted2)]"
                 }`}
               >
@@ -870,8 +919,12 @@ export function OrderForm({
         <BtnLink href={backHref} variant="ghost">
           ← Буцах
         </BtnLink>
-        <Btn type="submit" disabled={pending || intakeBusy || vehicleRegistering || customerRegistering}>
-          {pending ? "..." : isEdit ? "Хадгалах" : "Засварын хуудас үүсгэх"}
+        <Btn
+          id={ORDER_SUBMIT_ID}
+          type="submit"
+          disabled={pending || intakeBusy || vehicleRegistering || customerRegistering}
+        >
+          {pending ? (isEdit ? "Хадгалж байна…" : "Үүсгэж байна…") : isEdit ? "Хадгалах" : "Засварын хуудас үүсгэх"}
         </Btn>
       </div>
     </form>

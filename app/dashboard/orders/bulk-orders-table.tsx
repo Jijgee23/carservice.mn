@@ -112,7 +112,8 @@ export function BulkOrdersTable({
 
       <div className="overflow-auto flex-1 min-h-0">
         <table className="w-full min-w-[800px]">
-          <thead>
+          {/* Sticky толгой — урт мөрүүдтэй хуудсанд баганын нэр алга болохгүй (аудит Z-24). */}
+          <thead className="sticky top-0 z-10 bg-[var(--oc-panel)]">
             <tr className="border-b border-[var(--oc-line)]">
               {canBulkEdit ? (
                 <SelectAllCell selection={selection} />
@@ -133,7 +134,7 @@ export function BulkOrdersTable({
                 </th>
               ))}
               <SortableTh label="Огноо" sortKey="date" current={sort} className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3" />
-              <SortableTh label="Дүн" sortKey="amount" current={sort} className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3" />
+              <SortableTh label="Дүн" sortKey="amount" current={sort} className="text-right text-xs text-[var(--oc-muted3)] font-medium px-5 py-3" />
               <th className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3">
                 Статус
               </th>
@@ -155,7 +156,7 @@ export function BulkOrdersTable({
                 <td className="px-5 py-4">
                   <Link
                     href={`/dashboard/orders/${o.id}`}
-                    className="font-mono text-sm font-semibold text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)]"
+                    className="font-mono text-sm font-semibold text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
                   >
                     #{o.number}
                   </Link>
@@ -208,8 +209,8 @@ export function BulkOrdersTable({
                 <td className="px-5 py-4 text-xs text-[var(--oc-muted3)] whitespace-nowrap">
                   {o.scheduledAtLabel ?? "—"}
                 </td>
-                <td className="px-5 py-4 text-sm">
-                  <div className="text-[var(--oc-ink2)]">{o.totalLabel}</div>
+                <td className="px-5 py-4 text-sm text-right">
+                  <div className="text-[var(--oc-ink2)] tabular-nums whitespace-nowrap">{o.totalLabel}</div>
                   {o.isInternal ? (
                     <span
                       className={`mt-1 inline-block whitespace-nowrap text-[10px] px-1.5 py-0.5 rounded-full ${INTERNAL_BADGE}`}
@@ -292,6 +293,11 @@ function BulkStatusModal({
     bulkChangeOrderStatusAction,
     null,
   );
+  // Олон захиалгыг цуцлах нь буцаагдахгүй — гарын нэг даралтаар болохгүйн тулд
+  // тусгай баталгаажуулалт шаардана (UI/UX аудит Z-01).
+  const [status, setStatus] = useState("");
+  const [ack, setAck] = useState(false);
+  const cancelling = status === "CANCELLED";
 
   useEffect(() => {
     if (!state) return;
@@ -317,12 +323,18 @@ function BulkStatusModal({
           шилжих боломжгүй статус сонгогдвол зөвхөн тэр захиалгыг алгасна.
         </p>
         <div>
-          <label className="text-xs text-[var(--oc-muted3)] mb-1 block">
+          <label htmlFor="bulk-status" className="text-xs text-[var(--oc-muted3)] mb-1 block">
             Шинэ статус
           </label>
           <Select
+            id="bulk-status"
             name="status"
             required
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              setAck(false);
+            }}
             placeholder="— Статус сонгох —"
             options={ORDER_STATUSES.map((st) => ({
               value: st,
@@ -330,6 +342,19 @@ function BulkStatusModal({
             }))}
           />
         </div>
+        {cancelling ? (
+          <label className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300 light:text-red-700">
+            <input
+              type="checkbox"
+              checked={ack}
+              onChange={(e) => setAck(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-red-600"
+            />
+            <span>
+              {orderIds.length} засварын хуудсыг цуцлахыг баталж байна. Цуцалсан хуудсыг буцааж сэргээх боломжгүй.
+            </span>
+          </label>
+        ) : null}
         {state && !state.ok && state.errors?.length ? (
           <ul className="text-xs text-red-400 light:text-red-600 flex flex-col gap-0.5 max-h-32 overflow-auto">
             {state.errors.map((e) => (
@@ -341,8 +366,16 @@ function BulkStatusModal({
           <Btn type="button" variant="ghost" onClick={onClose}>
             Болих
           </Btn>
-          <Btn type="submit" disabled={pending}>
-            {pending ? "Хадгалж..." : "Хадгалах"}
+          <Btn
+            type="submit"
+            variant={cancelling ? "danger" : "primary"}
+            disabled={pending || (cancelling && !ack)}
+          >
+            {pending
+              ? "Хадгалж..."
+              : cancelling
+                ? `${orderIds.length} засварын хуудас цуцлах`
+                : "Хадгалах"}
           </Btn>
         </div>
       </form>
@@ -397,10 +430,11 @@ function BulkAssignModal({
         </p>
         {canAssign ? (
           <div>
-            <label className="text-xs text-[var(--oc-muted3)] mb-1 block">
+            <label htmlFor="bulk-assignee" className="text-xs text-[var(--oc-muted3)] mb-1 block">
               Хариуцагч
             </label>
             <Select
+              id="bulk-assignee"
               name="assignedToId"
               value={assigneeId}
               onChange={setAssigneeId}

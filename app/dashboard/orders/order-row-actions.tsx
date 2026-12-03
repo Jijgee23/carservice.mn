@@ -44,7 +44,7 @@ export function OrderRowActions({
   const showStatus = perms.canEditOrders && !final;
 
   if (!showPayment && !showCompleteAll && !showStatus) {
-    return <span className="text-[var(--oc-muted4)] text-xs">—</span>;
+    return <span className="text-[var(--oc-muted3)] text-xs">—</span>;
   }
 
   return (
@@ -182,7 +182,7 @@ function QuickStatusDialog({ orderId, onClose }: { orderId: string; onClose: () 
         )}
         <Link
           href={`/dashboard/orders/${ctx.id}`}
-          className="text-xs text-[var(--oc-accent)] hover:text-[var(--oc-accent-hi)] underline underline-offset-2"
+          className="text-xs text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] underline underline-offset-2"
         >
           Засварын хуудсыг нээх
         </Link>

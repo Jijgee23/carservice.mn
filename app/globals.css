@@ -245,8 +245,8 @@ html.light
   --oc-ink2: #dde3e6;
   --oc-muted: #bdc6c8;
   --oc-muted2: #a9b4b6;
-  --oc-muted3: #95a5a6;
-  --oc-muted4: #5d6d7e;
+  --oc-muted3: #a2aeb0; /* AA: panel 4.82:1 (#95a5a6 = 4.29 байсан) */
+  --oc-muted4: #5d6d7e; /* зөвхөн чимэглэл/хүрээ — текстэд бүү хэрэглэ (2.07:1) */
   --oc-accent: #e74c3c;
   --oc-accent-hi: #f1948a;
   --oc-ok: #58d68d;
@@ -282,7 +282,7 @@ html.light .landing-ops {
   --oc-ink2: #34495e;
   --oc-muted: #5f6b6d;
   --oc-muted2: #6b777a;
-  --oc-muted3: #7f8c8d;
+  --oc-muted3: #636f72; /* AA: #fff 5.19, panel2 4.79, carbon 4.52 (#7f8c8d = 3.48 байсан) */
   --oc-muted4: #a9b4b6;
   --oc-accent: #c0392b;
   --oc-accent-hi: #e74c3c;
@@ -302,14 +302,6 @@ html.light .landing-ops {
   --select-option-active-bg: rgba(192, 57, 43, 0.12);
   --filter-active-border: rgba(192, 57, 43, 0.4);
   --filter-active-bg: rgba(192, 57, 43, 0.12);
-}
-/* Нүүр хуудас (/) — жижиг туслах текстэд (12–13px) muted3 хэрэглэгддэг тул
-   AA 4.5:1-ийг хангах утга. Dashboard-ийн muted3-ийг хөндөхгүйн тулд scoped. */
-.landing-home {
-  --oc-muted3: #a2aeb0; /* panel 4.82, carbon > 6 */
-}
-html.light .landing-home {
-  --oc-muted3: #5f6b6d; /* carbon 4.80, panel 5.51 */
 }
 
 /* Sidebar — дизайн дээр хоёр горимд хоёуланд нь шөнийн хөх (Midnight).

@@ -37,6 +37,23 @@ export const metadata = {
   title: "Засварын хуудас",
 };
 
+// Жагсаалтын шүүлтүүрийн бүх query param — «Цэвэрлэх» товч болон хоосон
+// төлөвийн текст хоёулаа үүнийг ашиглана.
+const FILTER_PARAMS = [
+  "q",
+  "branchId",
+  "customerId",
+  "vehicleId",
+  "paymentStatus",
+  "postpaid",
+  "internal",
+  "paymentMode",
+  "unpaid",
+  "dateFrom",
+  "dateTo",
+  "status",
+];
+
 export default async function OrdersPage({
   searchParams,
 }: {
@@ -79,6 +96,7 @@ export default async function OrdersPage({
     sort: sortParam,
     dir: dirParam,
   } = await searchParams;
+  const hasFilters = [q, branchId, customerId, vehicleId, paymentStatus, postpaid, internal, paymentMode, unpaid, dateFrom, dateTo, statusParam].some(Boolean);
   const sort = parseSort(
     { sort: sortParam, dir: dirParam },
     ["date", "amount", "created"] as const,
@@ -354,22 +372,7 @@ export default async function OrdersPage({
           ]}
         />
         <DateRangeFilter label="Товлосон" />
-        <ResetFilters
-          paramNames={[
-            "q",
-            "branchId",
-            "customerId",
-            "vehicleId",
-            "paymentStatus",
-            "postpaid",
-            "internal",
-            "paymentMode",
-            "unpaid",
-            "dateFrom",
-            "dateTo",
-            "status",
-          ]}
-        />
+        <ResetFilters paramNames={FILTER_PARAMS} />
       </div>
 
       <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] overflow-hidden flex-1 min-h-0 flex flex-col">
@@ -380,10 +383,14 @@ export default async function OrdersPage({
         </div>
 
         {orders.length === 0 ? (
-          <div className="px-5 py-16 text-center text-[var(--oc-muted3)] text-sm flex-1">
-            {status
-              ? "Энэ статуст засварын хуудас алга."
-              : "Засварын хуудас алга байна. Эхний засварын хуудсаа үүсгээрэй."}
+          // Шүүлтүүртэй үед «эхнийхээ үүсгээрэй» гэж төөрөгдүүлэхгүй (аудит Z-25).
+          <div className="px-5 py-16 text-center text-[var(--oc-muted3)] text-sm flex-1 flex flex-col items-center gap-3">
+            <p>
+              {hasFilters
+                ? "Шүүлтүүрт тохирох засварын хуудас олдсонгүй."
+                : "Засварын хуудас алга байна. Эхний засварын хуудсаа үүсгээрэй."}
+            </p>
+            {hasFilters ? <ResetFilters paramNames={FILTER_PARAMS} /> : null}
           </div>
         ) : (
           <BulkOrdersTable

@@ -12,7 +12,10 @@ export function DurationHmInput({
   onChange,
   values,
   onValuesChange,
+  id,
 }: {
+  // Заавал биш: цагийн input-ийн id — гаднах <label htmlFor>-тай холбоход.
+  id?: string;
   defaultMinutes: number | null;
   invalid?: boolean;
   compact?: boolean;
@@ -45,6 +48,7 @@ export function DurationHmInput({
   return (
     <div className="flex items-center gap-1.5 shrink-0">
       <input
+        id={id}
         name="durationHours"
         type="number"
         min={0}

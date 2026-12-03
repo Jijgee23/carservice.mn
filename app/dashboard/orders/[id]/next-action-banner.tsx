@@ -4,12 +4,13 @@ const TONE: Record<NextAction["tone"], { box: string; dot: string; link: string 
   action: {
     box: "border-[var(--oc-accent)]/35 bg-[var(--oc-accent)]/[0.08]",
     dot: "bg-[var(--oc-accent)]",
-    link: "bg-[var(--oc-accent)] text-[var(--oc-on-accent)] hover:bg-[var(--oc-accent-hi)]",
+    link: "bg-[var(--oc-accent-fill)] text-[var(--oc-on-accent)] hover:bg-[var(--oc-accent-fill-hi)]",
   },
   ready: {
     box: "border-[var(--oc-ok)]/35 bg-[var(--oc-ok)]/[0.08]",
     dot: "bg-[var(--oc-ok)]",
-    link: "bg-[var(--oc-ok)] text-[var(--oc-on-accent)] hover:opacity-90",
+    // Dark: #17222d / #58d68d ≈ 9:1 (цагаан 1.84 байсан); light: цагаан / #1e8449 4.72.
+    link: "bg-[var(--oc-ok)] text-[#17222d] light:text-white hover:opacity-90",
   },
   waiting: {
     box: "border-[var(--oc-line)] bg-[var(--oc-panel)]",

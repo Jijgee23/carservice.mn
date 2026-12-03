@@ -106,8 +106,21 @@ export function useRowSelection(rows: readonly { id: string }[]): RowSelection {
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  let count = 0;
-  for (const id of ids) if (selected.has(id)) count++;
+  // Гадагш зөвхөн ОДОО харагдаж буй мөрийн сонголтыг өгнө: хуудас/шүүлтүүр
+  // солигдоход state хадгалагдсан ч өмнөх хуудасны (харагдахгүй) мөр bulk
+  // үйлдэлд санамсаргүй орохгүй, тоолуур ч дэлгэцтэй таарна (UI/UX аудит Z-04).
+  const visibleSelected = useMemo<ReadonlySet<string>>(() => {
+    let allVisible = true;
+    for (const id of selected) {
+      if (!indexOf.has(id)) {
+        allVisible = false;
+        break;
+      }
+    }
+    if (allVisible) return selected;
+    return new Set([...selected].filter((id) => indexOf.has(id)));
+  }, [selected, indexOf]);
+  const count = visibleSelected.size;
   const anySelected = count > 0;
 
   const dragArea = useMemo(
@@ -126,7 +139,7 @@ export function useRowSelection(rows: readonly { id: string }[]): RowSelection {
   );
 
   return {
-    selected,
+    selected: visibleSelected,
     allSelected: ids.length > 0 && count === ids.length,
     anySelected,
     toggle,

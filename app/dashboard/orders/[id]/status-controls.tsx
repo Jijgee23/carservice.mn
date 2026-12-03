@@ -253,7 +253,7 @@ export function StatusControls({
                       placeholder="Цаг"
                       value={startHours}
                       onChange={(e) => setStartHours(e.target.value)}
-                      className="w-20 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-2.5 py-1.5 text-sm text-[var(--oc-ink)] placeholder:text-[var(--oc-muted4)] outline-none focus:border-[var(--oc-accent)]/60"
+                      className="w-20 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-2.5 py-1.5 text-sm text-[var(--oc-ink)] placeholder:text-[var(--oc-muted3)] outline-none focus:border-[var(--oc-accent)]/60"
                     />
                     <span className="text-sm text-[var(--oc-muted3)]">ц</span>
                     <input
@@ -264,7 +264,7 @@ export function StatusControls({
                       placeholder="Мин"
                       value={startMinutes}
                       onChange={(e) => setStartMinutes(e.target.value)}
-                      className="w-20 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-2.5 py-1.5 text-sm text-[var(--oc-ink)] placeholder:text-[var(--oc-muted4)] outline-none focus:border-[var(--oc-accent)]/60"
+                      className="w-20 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-2.5 py-1.5 text-sm text-[var(--oc-ink)] placeholder:text-[var(--oc-muted3)] outline-none focus:border-[var(--oc-accent)]/60"
                     />
                     <span className="text-sm text-[var(--oc-muted3)]">мин</span>
                   </div>
