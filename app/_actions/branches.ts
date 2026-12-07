@@ -119,6 +119,7 @@ export async function toggleBranchActiveAction(formData: FormData): Promise<void
   }
 
   revalidatePath("/dashboard/branches");
+  revalidatePath(`/dashboard/branches/${id}`);
   revalidatePath("/dashboard");
 }
 
@@ -135,4 +136,11 @@ export async function deleteBranchAction(formData: FormData): Promise<ConfirmAct
 
   revalidatePath("/dashboard/branches");
   revalidatePath("/dashboard");
+}
+
+/** Салбарын дэлгэрэнгүйгээс устгах — амжилттай бол жагсаалт руу буцна. */
+export async function deleteBranchAndReturnAction(formData: FormData): Promise<ConfirmActionResult> {
+  const result = await deleteBranchAction(formData);
+  if (result?.error) return result;
+  redirect("/dashboard/branches");
 }

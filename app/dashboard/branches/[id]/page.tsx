@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEnabledModules } from "@/lib/plan-modules-server";
-import { canEdit } from "@/lib/auth/roles";
+import { canCreate, canDelete, canEdit, canView } from "@/lib/auth/roles";
+import { BranchSettingsTab, BranchStaffTab } from "./branch-tabs";
 import { Btn, BtnLink, Chip } from "@/app/_components/landing-ops-ui";
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
@@ -80,7 +81,33 @@ export default async function EditBranchPage({
     }),
   ]);
   if (!branch) notFound();
-  const photos = await listTenantPhotos(user.tenantId, branch.id);
+  const [photos, staffRows] = await Promise.all([
+    listTenantPhotos(user.tenantId, branch.id),
+    prisma.user.findMany({
+      where: { tenantId: user.tenantId, OR: [{ branchId: branch.id }, { assignableBranchIds: { has: branch.id } }] },
+      orderBy: [{ isActive: "desc" }, { firstName: "asc" }],
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        isActive: true,
+        isOwner: true,
+        branchId: true,
+        role: { select: { name: true } },
+      },
+    }),
+  ]);
+  const staff = staffRows.map((u) => ({
+    id: u.id,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    phone: u.phone,
+    isActive: u.isActive,
+    isOwner: u.isOwner,
+    home: u.branchId === branch.id,
+    roleName: u.role?.name ?? null,
+  }));
 
   const openDays = branch.schedules
     .filter((s) => s.isOpen)
@@ -193,6 +220,18 @@ export default async function EditBranchPage({
             tabs={{
               extra: [
                 {
+                  id: "staff",
+                  label: "Ажилтан",
+                  badge: staff.length,
+                  content: (
+                    <BranchStaffTab
+                      staff={staff}
+                      canOpen={canView(user, "employees")}
+                      canAdd={canCreate(user, "employees")}
+                    />
+                  ),
+                },
+                {
                   id: "photos",
                   label: "Зураг",
                   badge: photos.length,
@@ -209,6 +248,25 @@ export default async function EditBranchPage({
                         maxPerUpload={MAX_FILES_PER_UPLOAD}
                       />
                     </section>
+                  ),
+                },
+                {
+                  id: "settings",
+                  label: "Тохиргоо",
+                  content: (
+                    <BranchSettingsTab
+                      branch={{
+                        id: branch.id,
+                        name: branch.name,
+                        isActive: branch.isActive,
+                        isPrimary: branch.isPrimary,
+                        ratingAvg: branch.ratingAvg?.toString() ?? null,
+                        ratingCount: branch.ratingCount,
+                      }}
+                      canToggle={!hideBranches && canEdit(user, "branches")}
+                      canRemove={!hideBranches && canDelete(user, "branches")}
+                      reviewsHref={canView(user, "customers") ? "/dashboard/reviews" : null}
+                    />
                   ),
                 },
               ],
@@ -239,7 +297,7 @@ export default async function EditBranchPage({
           <section className={`${CARD} flex flex-col gap-3.5 p-5`}>
             <h2 className="text-[15px] font-semibold text-[var(--oc-ink)]">Тойм</h2>
             <div className="grid grid-cols-2 gap-2">
-              <StatTile label="Ажилтан" value={String(branch._count.users)} />
+              <StatTile label="Ажилтан" value={String(staff.length)} />
               <StatTile label="Талбай" value={String(branch.slotCapacity ?? 1)} />
               <StatTile label="Өдөрт" value={capacity != null ? `${capacity}` : "—"} unit={capacity != null ? "ажил" : undefined} />
               <StatTile label="Слот" value={String(branch.slotMinutes ?? 30)} unit="мин" />
