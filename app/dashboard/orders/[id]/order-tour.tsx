@@ -1,10 +1,10 @@
 "use client";
 
-import { QuickTour, useTour, type TourStep } from "@/app/_components/quick-tour/QuickTour";
+import { QuickTour, type TourStep } from "@/app/_components/quick-tour/QuickTour";
 
 /**
  * Засварын хуудасны дэлгэрэнгүйн «Заавар» — анх орсон ажилтанд нэг удаа автоматаар гарна
- * (localStorage `tour:order-detail:v1:done`), дараа нь толгойн «Заавар» товчоор дахин үзнэ.
+ * (localStorage `tour:order-detail:v1:done`), дараа нь толгойн «Заавар дахин харах» товчоор дахин үзнэ.
  * Target-ууд нь page.tsx-ийн `data-tour="order-*"`; эрх/төлвөөс шалтгаалж DOM-д байхгүй
  * хэсгийн алхам (жишээ нь дууссан хуудсанд «Төлөв», «Мөр нэмэх») автоматаар алгасагдана.
  * Текстийг өөрчлөхөд version-ийг өсгөвөл бүх хэрэглэгчид дахин харагдана.
@@ -18,7 +18,7 @@ const STEPS: TourStep[] = [
     id: "welcome",
     target: null,
     title: "Засварын хуудастай танилцъя",
-    body: "Нэг машины засварын бүх ажил — үйлчилгээ, төлөв, төлбөр — энэ хуудсанд нэг дор байна. Богино танилцуулга; хүссэн үедээ хааж, дараа нь «Заавар» товчоор дахин үзэж болно.",
+    body: "Нэг машины засварын бүх ажил — үйлчилгээ, төлөв, төлбөр — энэ хуудсанд нэг дор байна. Богино танилцуулга; хүссэн үедээ хааж, дараа нь толгойн «Заавар дахин харах» товчоор үзэж болно.",
   },
   {
     id: "badges",
@@ -85,25 +85,6 @@ export function OrderPageTour() {
       steps={STEPS}
       // Dashboard-ын --oc-* token, IBM Plex фонт энэ wrapper дээр — portal-ыг дотор нь хийнэ.
       portalTarget=".landing-ops"
-    >
-      <ReplayButton />
-    </QuickTour>
-  );
-}
-
-function ReplayButton() {
-  const { start } = useTour();
-  return (
-    <button
-      type="button"
-      onClick={() => start()}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] hover:text-[var(--oc-ink)] hover:border-[var(--oc-line2)] transition-colors"
-    >
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="m15.5 8.5-2 5-5 2 2-5z" />
-      </svg>
-      Заавар
-    </button>
+    />
   );
 }

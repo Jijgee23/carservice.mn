@@ -7,7 +7,7 @@ import { computeCardPosition, inflateRect, sameRect, type CardPosition } from ".
 import { Spotlight } from "./Spotlight";
 import { TourCard } from "./TourCard";
 import type { Rect, TourController, TourLabels, TourStep } from "./types";
-import { resolveTarget, TourContext, useTourController, useTourKeyboard, type UseTourOptions } from "./useTour";
+import { resolveTarget, TourContext, useTour, useTourController, useTourKeyboard, type UseTourOptions } from "./useTour";
 
 export const DEFAULT_TOUR_LABELS: TourLabels = {
   badge: "Заавар",
@@ -16,21 +16,24 @@ export const DEFAULT_TOUR_LABELS: TourLabels = {
   skip: "Алгасах",
   done: "Дуусгах",
   close: "Зааврыг хаах",
+  replay: "Заавар дахин харах",
   progress: (step, total) => `Алхам ${step} / ${total}`,
 };
 
 /**
  * Дахин ашиглагдах product tour. Алхмуудыг config-оор өгнө; target-ыг `data-tour="..."` selector эсвэл ref-ээр олно.
  *
- *   <QuickTour tourId="order-detail" steps={STEPS} onFinish={…}>
- *     <ReplayButton />   // дотор нь useTour().start() дуудаж болно
- *   </QuickTour>
+ *   <QuickTour tourId="order-detail" steps={STEPS} onFinish={…} />
+ *
+ * Байрласан газартаа «Заавар дахин харах» товчийг автоматаар харуулна (`replayButton={false}` бол
+ * нуугдана; өөрийн товч хийх бол children дотор `useTour().start()` дуудна).
  *
  * Дуусгасан/алгассан төлөв localStorage `tour:<id>:v<version>:done`-д; version өсгөвөл дахин гарна.
  */
 export function QuickTour({
   labels,
   portalTarget,
+  replayButton = true,
   children,
   ...options
 }: UseTourOptions & {
@@ -38,15 +41,41 @@ export function QuickTour({
   /** Portal хийх элементийн selector (default `body`). Theme token/фонт тодорхой wrapper дээр
    *  (жишээ нь dashboard-ын `.landing-ops`) тодорхойлогдсон бол тэр wrapper-ийг өгнө. */
   portalTarget?: string;
+  /** «Заавар дахин харах» товчийг харуулах эсэх (default: true). */
+  replayButton?: boolean;
   children?: ReactNode;
 }) {
   const ctrl = useTourController(options);
   const merged = useMemo(() => ({ ...DEFAULT_TOUR_LABELS, ...labels }), [labels]);
   return (
     <TourContext.Provider value={ctrl}>
+      {replayButton ? <TourReplayButton label={merged.replay} /> : null}
       {children}
       {ctrl.isOpen && ctrl.step ? <TourLayer ctrl={ctrl} step={ctrl.step} labels={merged} portalTarget={portalTarget} /> : null}
     </TourContext.Provider>
+  );
+}
+
+/** Tour-ыг эхнээс нь дахин эхлүүлэх товч. QuickTour дотор (context-тэй) байх ёстой. */
+export function TourReplayButton({ label = DEFAULT_TOUR_LABELS.replay, className }: { label?: string; className?: string }) {
+  const { start, isOpen } = useTour();
+  return (
+    <button
+      type="button"
+      onClick={() => start()}
+      disabled={isOpen}
+      aria-haspopup="dialog"
+      className={
+        className ??
+        "qt-replay inline-flex items-center gap-1.5 rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] transition-colors hover:border-[var(--oc-line2)] hover:text-[var(--oc-ink)] disabled:opacity-60"
+      }
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+      {label}
+    </button>
   );
 }
 

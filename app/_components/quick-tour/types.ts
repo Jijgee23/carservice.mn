@@ -54,6 +54,8 @@ export type TourLabels = {
   skip: string;
   done: string;
   close: string;
+  /** Tour-ыг дахин эхлүүлэх товчны текст. */
+  replay: string;
   progress: (step: number, total: number) => string;
 };
 
