@@ -622,6 +622,7 @@ export function OrderForm({
         ) : (
         <Field
           label="Хариуцах мастер"
+          tour="new-order-assignee"
           required={requireAssignee}
           htmlFor="assignedToId"
           hint={assigneeHint}
@@ -652,6 +653,7 @@ export function OrderForm({
 
         <Field
           label="Машин"
+          tour="new-order-vehicle"
           required
           htmlFor="vehicleId"
           hint={
@@ -722,6 +724,7 @@ export function OrderForm({
 
         <Field
           label="Үйлчлүүлэгч"
+          tour="new-order-customer"
           required
           htmlFor="customerId"
           hint={customerRegistering ? "Үйлчлүүлэгч бүртгэж байна…" : customerHint}
@@ -807,6 +810,7 @@ export function OrderForm({
 
         <Field
           label="Товлосон огноо"
+          tour="new-order-schedule"
           htmlFor="scheduledAt"
           hint="заавал биш"
           error={fe.scheduledAt}
@@ -872,7 +876,7 @@ export function OrderForm({
         ) : null}
       </div>
 
-      <fieldset className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl">
+      <fieldset data-tour="new-order-payment" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl">
         <legend className="px-1 text-xs font-medium text-[var(--oc-ink2)]">Төлбөрийн нөхцөл</legend>
         <input type="hidden" name="isPostpaidField" value="1" />
         <input type="hidden" name="isInternalField" value="1" />

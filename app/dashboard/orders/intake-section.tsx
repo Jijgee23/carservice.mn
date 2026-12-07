@@ -148,7 +148,7 @@ export function IntakeSection({
   const allErrors = [...(error ? [error] : []), ...errors];
 
   return (
-    <div className={`min-w-0 flex flex-col gap-3 ${className}`}>
+    <div className={`min-w-0 flex flex-col gap-3 ${className}`} data-tour="new-order-intake">
       {/* Хаасан ч бичсэн зүйл илгээгдэнэ — санамсаргүй алдахгүйн тулд. */}
       <input type="hidden" name="intakeNotes" value={notes} />
       <input type="hidden" name="intakeMileageKm" value={mileageDigits} />

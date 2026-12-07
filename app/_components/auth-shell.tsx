@@ -221,6 +221,7 @@ export function Field({
   children,
   className = "",
   required,
+  tour,
 }: {
   label: ReactNode;
   required?: boolean;
@@ -229,9 +230,11 @@ export function Field({
   error?: string;
   children: ReactNode;
   className?: string;
+  /** QuickTour-ын target (`data-tour`). */
+  tour?: string;
 }) {
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${className}`} data-tour={tour}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-white/70">
         {label}
         {required ? <span className="text-red-400" aria-hidden> *</span> : null}

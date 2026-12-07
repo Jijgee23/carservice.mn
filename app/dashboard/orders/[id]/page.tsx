@@ -57,7 +57,6 @@ import { listPickerAccounts } from "@/lib/payment-account-service";
 import { StatusControls } from "./status-controls";
 import { formatDuration } from "@/lib/category-duration";
 import { OrderForm } from "../order-form";
-import { OrderPageTour } from "./order-tour";
 import { FlagChip, StatusChip } from "@/app/_components/status-chip";
 import { vehicleOwnerIsOrganization } from "@/lib/vehicles/owner-kind";
 
@@ -364,7 +363,6 @@ export default async function OrderDetailPage({
             </svg>
             Хэвлэх
           </Link>
-          <OrderPageTour />
         </div>
       </div>
 

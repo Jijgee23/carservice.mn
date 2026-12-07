@@ -16,7 +16,7 @@ export const DEFAULT_TOUR_LABELS: TourLabels = {
   skip: "Алгасах",
   done: "Дуусгах",
   close: "Зааврыг хаах",
-  replay: "Заавар дахин харах",
+  replay: "Заавар",
   progress: (step, total) => `Алхам ${step} / ${total}`,
 };
 
@@ -25,7 +25,7 @@ export const DEFAULT_TOUR_LABELS: TourLabels = {
  *
  *   <QuickTour tourId="order-detail" steps={STEPS} onFinish={…} />
  *
- * Байрласан газартаа «Заавар дахин харах» товчийг автоматаар харуулна (`replayButton={false}` бол
+ * Байрласан газартаа «Заавар» (дахин үзэх) товчийг автоматаар харуулна (`replayButton={false}` бол
  * нуугдана; өөрийн товч хийх бол children дотор `useTour().start()` дуудна).
  *
  * Дуусгасан/алгассан төлөв localStorage `tour:<id>:v<version>:done`-д; version өсгөвөл дахин гарна.
@@ -41,7 +41,7 @@ export function QuickTour({
   /** Portal хийх элементийн selector (default `body`). Theme token/фонт тодорхой wrapper дээр
    *  (жишээ нь dashboard-ын `.landing-ops`) тодорхойлогдсон бол тэр wrapper-ийг өгнө. */
   portalTarget?: string;
-  /** «Заавар дахин харах» товчийг харуулах эсэх (default: true). */
+  /** «Заавар» (дахин үзэх) товчийг харуулах эсэх (default: true). */
   replayButton?: boolean;
   children?: ReactNode;
 }) {
@@ -65,14 +65,15 @@ export function TourReplayButton({ label = DEFAULT_TOUR_LABELS.replay, className
       onClick={() => start()}
       disabled={isOpen}
       aria-haspopup="dialog"
+      title="Зааврыг дахин үзэх"
       className={
         className ??
         "qt-replay inline-flex items-center gap-1.5 rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] transition-colors hover:border-[var(--oc-line2)] hover:text-[var(--oc-ink)] disabled:opacity-60"
       }
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5" />
+        <circle cx="12" cy="12" r="9" />
+        <path d="m15.5 8.5-2 5-5 2 2-5z" />
       </svg>
       {label}
     </button>

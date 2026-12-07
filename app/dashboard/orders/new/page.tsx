@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { safeNext } from "@/lib/safe-redirect";
 import { OrderForm, OrderFormHeaderSubmit } from "../order-form";
+import { NewOrderPageTour } from "./new-order-tour";
 
 export const metadata = {
   title: "Шинэ засварын хуудас",
@@ -226,11 +227,14 @@ export default async function NewOrderPage({
             Засварын хуудасны үндсэн мэдээллийг оруулна уу. Ажил, сэлбэгийн мөрийг дараа нь нэмнэ.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <NewOrderPageTour />
           <BtnLink href={backTarget} variant="ghost">
             ← Буцах
           </BtnLink>
-          <OrderFormHeaderSubmit>Засварын хуудас үүсгэх</OrderFormHeaderSubmit>
+          <span data-tour="new-order-submit" className="inline-flex">
+            <OrderFormHeaderSubmit>Засварын хуудас үүсгэх</OrderFormHeaderSubmit>
+          </span>
         </div>
       </div>
 
