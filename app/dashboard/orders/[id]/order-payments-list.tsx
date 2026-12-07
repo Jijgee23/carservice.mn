@@ -151,7 +151,10 @@ export function OrderPaymentsList({
   qpayAvailable,
   qpayConfigured,
   pendingQPay,
+  show = "all",
 }: {
+  /** "actions" — зөвхөн бүртгэх товч (баруун самбар), "rows" — зөвхөн гүйлгээний жагсаалт («Төлбөр» таб). */
+  show?: "all" | "actions" | "rows";
   orderId: string;
   payments: OrderPaymentRow[];
   remaining: string;
@@ -225,7 +228,10 @@ export function OrderPaymentsList({
 
   return (
     <div className="flex flex-col gap-3">
-      {payments.length > 0 ? (
+      {show === "rows" && payments.length === 0 ? (
+        <p className="text-sm text-[var(--oc-muted3)]">Төлбөр бүртгэгдээгүй байна.</p>
+      ) : null}
+      {show !== "actions" && payments.length > 0 ? (
         <ul className="flex flex-col text-sm">
           {payments.map((p) => {
             const cancelled = p.status === "CANCELLED";
@@ -272,11 +278,11 @@ export function OrderPaymentsList({
         </ul>
       ) : null}
 
-      {lastChange ? (
+      {show !== "rows" && lastChange ? (
         <p role="status" className="text-xs font-semibold text-[var(--oc-ok)]">Хариулт өгөх: {formatTugrik(lastChange)}</p>
       ) : null}
 
-      {canRecordRemaining || qpayAvailable ? (
+      {show !== "rows" && (canRecordRemaining || qpayAvailable) ? (
         <div className="flex flex-col gap-2">
           {canRecordRemaining && qpayAvailable ? (
             <div className="grid grid-cols-2 gap-2">
