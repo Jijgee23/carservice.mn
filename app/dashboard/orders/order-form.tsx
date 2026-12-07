@@ -1078,7 +1078,7 @@ export function OrderForm({
         .join(" · ")
     : "";
   const vehicleCard = selectedVehicle ? (
-    <div className="flex min-w-0 flex-[1_1_260px] flex-col">
+    <div className="flex min-w-0 flex-col">
       <InfoCard>
         <span className="shrink-0 rounded-[7px] bg-[var(--oc-ink)] px-2.5 py-1.5 font-plex-mono text-[13px] font-semibold tracking-[0.06em] text-[var(--oc-panel)]">
           {plateLabel(selectedVehicle.plate, selectedVehicle.vin)}
@@ -1111,12 +1111,12 @@ export function OrderForm({
         .filter(Boolean)
         .join(" · ");
       return (
-        <div data-tour="new-order-customer" className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+        <div data-tour="new-order-customer" className="flex min-w-0 flex-col gap-1.5">
           <input type="hidden" name="customerId" value={customerId} />
           <InfoCard>
             <span
               aria-hidden="true"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)]"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)]"
             >
               {d.isOrganization ? <BuildingIcon /> : <PersonIcon />}
             </span>
@@ -1141,7 +1141,7 @@ export function OrderForm({
       );
     }
     return (
-      <div data-tour="new-order-customer" className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+      <div data-tour="new-order-customer" className="flex min-w-0 flex-col gap-1.5">
         <NewFieldLabel
           htmlFor="customerId"
           label="Үйлчлүүлэгч"
@@ -1351,12 +1351,14 @@ export function OrderForm({
 
         <section className={NEW_CARD}>
           <SectionHead n={1} title="Машин, үйлчлүүлэгч" />
-          {newVehicleField}
-          {vehicleDetailsBox}
-          <div className="flex flex-wrap items-start gap-3">
-            {vehicleCard}
+          <div className="grid items-start gap-x-4 gap-y-3 md:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-2.5">
+              {newVehicleField}
+              {vehicleCard}
+            </div>
             {customerBlock}
           </div>
+          {vehicleDetailsBox}
         </section>
 
         <section className={NEW_CARD}>
@@ -1374,7 +1376,7 @@ export function OrderForm({
 
         <section className={NEW_CARD}>
           <SectionHead n={3} title="Гомдол, хүлээн авалт" />
-          <div className="flex flex-wrap gap-3">
+          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))] xl:[grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
             <DialogTile
               title="Гомдол, хүсэлт"
               hint={fe.notes ?? (notes.trim() ? notes.trim() : "Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлт")}
@@ -1410,16 +1412,16 @@ export function OrderForm({
           <div
             role="radiogroup"
             aria-label="Төлбөрийн нөхцөл"
-            className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]"
+            className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(190px,1fr))] xl:[grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]"
           >
             {PAYMENT_MODES.map((m) => {
               const checked = paymentMode === m.value;
               return (
                 <label
                   key={m.value}
-                  className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
+                  className={`flex cursor-pointer flex-col gap-0.5 rounded-[10px] border px-3 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
                     checked
-                      ? "border-2 border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.06] p-[13px]"
+                      ? "border-2 border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.06] px-[11px] py-[9px]"
                       : "border-[var(--oc-line)] bg-[var(--oc-panel)] hover:border-[var(--oc-muted4)]"
                   }`}
                 >
@@ -1430,15 +1432,15 @@ export function OrderForm({
                     onChange={() => setPaymentMode(m.value)}
                     className="sr-only"
                   />
-                  <b className="flex items-center justify-between text-sm font-semibold text-[var(--oc-ink)]">
+                  <b className="flex items-center justify-between text-[13px] font-semibold text-[var(--oc-ink)]">
                     {m.label}
                     {checked ? (
-                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[var(--oc-accent-text)]">
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[var(--oc-accent-text)]">
                         <path d="M5 12l5 5 9-10" />
                       </svg>
                     ) : null}
                   </b>
-                  <span className="text-xs leading-[17px] text-[var(--oc-muted3)]">{m.hint}</span>
+                  <span className="text-[11.5px] leading-4 text-[var(--oc-muted3)]">{m.hint}</span>
                 </label>
               );
             })}
@@ -1490,18 +1492,18 @@ export function OrderForm({
   );
 }
 
-const NEW_CARD = "flex flex-col gap-4 rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-6 py-[22px]";
+const NEW_CARD = "flex flex-col gap-3.5 rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-5 py-4";
 
 function SectionHead({ n, title, aside }: { n: number; title: string; aside?: string | null }) {
   return (
     <div className="flex items-center gap-3">
       <span
         aria-hidden="true"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] font-plex-mono text-[13px] font-medium text-[var(--oc-panel)]"
+        className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] font-plex-mono text-xs font-medium text-[var(--oc-panel)]"
       >
         {n}
       </span>
-      <h2 className="flex-1 text-[17px] font-semibold text-[var(--oc-ink)]">{title}</h2>
+      <h2 className="flex-1 text-[15px] font-semibold text-[var(--oc-ink)]">{title}</h2>
       {aside ? <span className="text-xs text-[var(--oc-muted3)]">{aside}</span> : null}
     </div>
   );

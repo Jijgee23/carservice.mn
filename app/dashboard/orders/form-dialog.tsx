@@ -108,26 +108,26 @@ export function DialogTile({
       type="button"
       onClick={onClick}
       data-tour={tour}
-      className={`group flex min-w-0 flex-1 basis-[260px] items-start gap-3.5 rounded-xl border bg-[var(--oc-panel)] p-4 text-left transition-colors hover:border-[var(--oc-muted4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] ${
+      className={`group flex min-w-0 items-center gap-3 rounded-[10px] border bg-[var(--oc-panel)] px-3 py-2.5 text-left transition-colors hover:border-[var(--oc-muted4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] ${
         state === "error" ? "border-red-500/60" : "border-[var(--oc-line)]"
       }`}
     >
       <span
         aria-hidden="true"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[var(--oc-panel2)] text-[var(--oc-ink)]"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--oc-panel2)] text-[var(--oc-ink)] [&_svg]:h-[17px] [&_svg]:w-[17px]"
       >
         {icon}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <b className="text-[15px] font-semibold text-[var(--oc-ink)]">{title}</b>
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>{badge.text}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <b className="text-[13.5px] font-semibold text-[var(--oc-ink)]">{title}</b>
+          <span className={`rounded-full px-1.5 py-px text-[10.5px] font-medium ${badge.cls}`}>{badge.text}</span>
         </span>
-        <span className="line-clamp-2 text-xs leading-[17px] text-[var(--oc-muted3)]">{hint}</span>
+        <span className="truncate text-xs text-[var(--oc-muted3)]">{hint}</span>
       </span>
       <span
         aria-hidden="true"
-        className="mt-0.5 shrink-0 text-[13px] font-medium text-[var(--oc-accent-text)] group-hover:text-[var(--oc-ink)]"
+        className="shrink-0 text-xs font-medium text-[var(--oc-accent-text)] group-hover:text-[var(--oc-ink)]"
       >
         {state === "filled" ? "Засах" : "Бүртгэх"} →
       </span>

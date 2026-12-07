@@ -8,15 +8,15 @@
   position: relative;
 }
 .plate :global(.auth-input) {
-  height: 52px;
+  height: 44px;
   padding-top: 0;
   padding-bottom: 0;
-  padding-left: 2.75rem;
+  padding-left: 2.5rem;
   border: 2px solid var(--oc-ink);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--oc-panel);
   font-family: var(--font-plex-mono), "TugrikGlyph", Arial, sans-serif;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -29,7 +29,7 @@
 }
 .plateIcon {
   position: absolute;
-  left: 0.875rem;
+  left: 0.8rem;
   top: 50%;
   z-index: 2;
   transform: translateY(-50%);
