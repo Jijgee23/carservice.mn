@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 export type TabItem = {
   id: string;
@@ -172,6 +172,35 @@ export function TabPanel({
       className={`${className} focus-visible:outline-none`}
     >
       {children}
+    </div>
+  );
+}
+
+/** Бие даасан хэсгүүдтэй хуудасны табууд (самбар бүр өөрийн агуулгатай). */
+export function HashTabs({
+  tabs,
+  label,
+  defaultTab,
+}: {
+  tabs: (TabItem & { content: ReactNode })[];
+  label: string;
+  defaultTab?: string;
+}) {
+  const uid = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { active, select } = useHashTabs(
+    tabs.map((t) => t.id),
+    defaultTab ?? tabs[0]?.id ?? "",
+    rootRef,
+  );
+  return (
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-4">
+      <TabList uid={uid} tabs={tabs} active={active} onSelect={select} label={label} />
+      {tabs.map((t) => (
+        <TabPanel key={t.id} uid={uid} id={t.id} active={active}>
+          {t.content}
+        </TabPanel>
+      ))}
     </div>
   );
 }
