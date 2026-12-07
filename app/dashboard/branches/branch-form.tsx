@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { TabList, TabPanel, useHashTabs } from "@/app/_components/tabs";
 import {
   type BranchActionState,
   createBranchAction,
@@ -63,6 +64,15 @@ type Initial = {
 
 export type BranchTagOption = { id: string; name: string };
 
+/** Засах хуудасны таб горим: маягтын 3 хэсэг + маягтаас гадуурх нэмэлт табууд. */
+export type BranchExtraTab = { id: string; label: string; badge?: ReactNode; content: ReactNode };
+
+const FORM_TABS = [
+  { id: "general", label: "Үндсэн мэдээлэл", fields: ["name", "phone", "tagIds", "isPrimary"] },
+  { id: "location", label: "Хаяг, байршил", fields: ["city", "district", "khoroo", "address", "latitude", "longitude"] },
+  { id: "schedule", label: "Ажиллах хуваарь", fields: ["openTime", "closeTime", "slotMinutes", "slotCapacity", "openDays", "daySchedules"] },
+] as const;
+
 type DaySchedule = { isOpen: boolean; openTime: string; closeTime: string };
 
 function SectionPanel({
@@ -96,6 +106,7 @@ export function BranchForm({
   mapId,
   tagOptions = [],
   hideBranches = false,
+  tabs,
 }: {
   initial?: Initial;
   addressData: AddressData;
@@ -104,7 +115,22 @@ export function BranchForm({
   tagOptions?: BranchTagOption[];
   /** Энгийн багц (ганц салбар): салбарын нэр, «үндсэн салбар» талбарыг нууна. */
   hideBranches?: boolean;
+  /** Өгвөл хэсгүүдийг табаар харуулна (засах хуудас); шинэ салбарын маягтад өгөхгүй. */
+  tabs?: { extra: BranchExtraTab[] };
 }) {
+  const tabbed = Boolean(tabs);
+  const uid = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const extraTabs = tabs?.extra ?? [];
+  const { active, select } = useHashTabs(
+    [...FORM_TABS.map((t) => t.id), ...extraTabs.map((t) => t.id)],
+    "general",
+    rootRef,
+  );
+  // Google Map нуугдмал (display:none) элементэд эхэлбэл саарал гардаг тул
+  // «Хаяг, байршил» табыг анх нээх үед л mount хийнэ (дараа нь DOM-д үлдэнэ).
+  const [mapMounted, setMapMounted] = useState(!tabbed);
+  if (!mapMounted && active === "location") setMapMounted(true);
   const isEdit = Boolean(initial?.id);
   const action = isEdit
     ? updateBranchAction.bind(null, initial!.id!)
@@ -128,9 +154,28 @@ export function BranchForm({
     if (!state.ok && !state.needsConfirm) {
       toast.error(state.message ?? "Хуваарь хадгалахад алдаа гарлаа.");
     }
-  }, [state, toast]);
+    // Таб горимд: алдаатай (эсвэл хуваарийн нөлөөг батлах) эхний таб руу шилжинэ.
+    if (tabbed && !state.ok) {
+      const errKeys = Object.keys(state.fieldErrors ?? {});
+      const target = state.impact
+        ? "schedule"
+        : FORM_TABS.find((t) => t.fields.some((f) => errKeys.includes(f)))?.id;
+      if (target) select(target);
+    }
+  }, [state, toast, tabbed, select]);
 
   const fe = state?.fieldErrors ?? {};
+  const feKeys = Object.keys(fe);
+  const tabHasError = (id: string) =>
+    FORM_TABS.find((t) => t.id === id)?.fields.some((f) => feKeys.includes(f)) ?? false;
+  const inTab = (id: string, node: ReactNode) =>
+    tabbed ? (
+      <TabPanel uid={uid} id={id} active={active}>
+        {node}
+      </TabPanel>
+    ) : (
+      node
+    );
   const initialDays = initial?.openDays?.length
     ? initial.openDays
     : DEFAULT_OPEN_DAYS;
@@ -216,9 +261,11 @@ export function BranchForm({
     setDaySchedules((prev) => ({ ...prev, [value]: { ...prev[value], ...patch } }));
   }
 
-  return (
+  const extraActive = tabbed && extraTabs.some((t) => t.id === active);
+  const form = (
     <form
       id={BRANCH_FORM_ID}
+      hidden={extraActive}
       action={formAction}
       onChange={() => setDirty(true)}
       className="flex flex-col gap-5"
@@ -244,6 +291,8 @@ export function BranchForm({
       ) : null}
       <input type="hidden" name="confirmed" value={impactConfirmed ? "true" : "false"} />
 
+      {inTab(
+        "general",
       <SectionPanel index={1} total={3} title="Үндсэн мэдээлэл">
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Энгийн багц (ганц салбар): нэрийг харуулахгүй ч сервер шаарддаг тул hidden-ээр илгээнэ. */}
@@ -339,7 +388,10 @@ export function BranchForm({
           </div>
         ) : null}
       </SectionPanel>
+      )}
 
+      {inTab(
+        "location",
       <SectionPanel index={2} total={3} title="Хаяг ба байршил">
         <div className="relative z-30 grid gap-4 sm:grid-cols-2">
           <AddressSelect data={addressData} value={addr} onChange={(v) => { setDirty(true); setAddr(v); }} />
@@ -370,6 +422,7 @@ export function BranchForm({
               Зураг дээр дарж тэмдэглэнэ
             </span>
           </div>
+          {mapMounted ? (
           <LocationPicker
             latitude={lat}
             longitude={lng}
@@ -382,6 +435,9 @@ export function BranchForm({
             apiKey={mapApiKey}
             mapId={mapId}
           />
+          ) : (
+            <div className="h-[320px] rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)]" />
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 mt-4">
@@ -411,7 +467,10 @@ export function BranchForm({
           </Field>
         </div>
       </SectionPanel>
+      )}
 
+      {inTab(
+        "schedule",
       <SectionPanel index={3} total={3} title="Ажиллах хуваарь">
         <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           <Field label="Эхлэх цаг" htmlFor="openTime" error={fe.openTime}>
@@ -527,6 +586,7 @@ export function BranchForm({
           </p>
         </div>
       </SectionPanel>
+      )}
 
       {/* Sticky action bar — урт форм scroll хийхэд ч Хадгалах үргэлж харагдана */}
       <div className="sticky bottom-0 z-10 flex items-center gap-3 pt-3 pb-3 -mb-1 border-t border-[var(--oc-line2)] bg-[var(--oc-carbon)]/95 backdrop-blur-md">
@@ -541,5 +601,27 @@ export function BranchForm({
         </Btn>
       </div>
     </form>
+  );
+
+  if (!tabbed) return form;
+  return (
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-4">
+      <TabList
+        uid={uid}
+        label="Салбарын мэдээллийн хэсгүүд"
+        active={active}
+        onSelect={select}
+        tabs={[
+          ...FORM_TABS.map((t) => ({ id: t.id, label: t.label, alert: tabHasError(t.id) || (t.id === "schedule" && Boolean(state?.impact)) })),
+          ...extraTabs.map(({ id, label, badge }) => ({ id, label, badge })),
+        ]}
+      />
+      {form}
+      {extraTabs.map((t) => (
+        <TabPanel key={t.id} uid={uid} id={t.id} active={active}>
+          {t.content}
+        </TabPanel>
+      ))}
+    </div>
   );
 }
