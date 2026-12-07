@@ -310,12 +310,15 @@ function SidebarTenantRow({
   tenantLogoUrl,
   notificationUnread,
   showBell = true,
+  bell = true,
   collapsed = false,
 }: {
   tenantName: string;
   tenantLogoUrl?: string | null;
   notificationUnread: number;
   showBell?: boolean;
+  // false: хонх ерөнхий header-т байгаа (desktop) — feedback товч л үлдэнэ.
+  bell?: boolean;
   collapsed?: boolean;
 }) {
   if (collapsed) return null;
@@ -337,7 +340,7 @@ function SidebarTenantRow({
             compact
             className="inline-flex items-center justify-center rounded-lg p-1.5 text-[var(--oc-muted3)] transition-colors hover:bg-white/[0.06] hover:text-[var(--oc-ink2)]"
           />
-          <StaffNotificationBell initialUnread={notificationUnread} align="left" />
+          {bell ? <StaffNotificationBell initialUnread={notificationUnread} align="left" /> : null}
         </>
       ) : null}
     </div>
@@ -665,6 +668,7 @@ export function AdminSidebar({
         tenantName={tenantName}
         tenantLogoUrl={tenantLogoUrl}
         notificationUnread={notificationUnread}
+        bell={false}
         collapsed={collapsed}
       />
 

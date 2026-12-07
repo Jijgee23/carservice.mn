@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import {
   AdminSidebar,
@@ -21,6 +22,7 @@ import { getSubscriptionState } from "@/lib/subscription-server";
 import { setTenantContext } from "@/lib/tenant-context";
 import { loadServiceKeyChoices } from "@/lib/tenant-service-keys";
 import { NewOrderButton, QuickSearch } from "./_components/quick-actions";
+import { StaffNotificationBell } from "@/app/_components/staff-notification-bell";
 import { ServiceKeysGate } from "./_components/service-keys-gate";
 import { ShopNameGate } from "./_components/shop-name-gate";
 
@@ -144,7 +146,7 @@ export default async function DashboardLayout({
           {/* Ерөнхий header: бүтэн өргөний мөр — зүүнд хайлт, баруунд салбар + үндсэн үйлдэл. */}
           <header className="flex flex-wrap items-center gap-3 border-b border-[var(--oc-line)] bg-[var(--oc-panel)] px-4 py-3 sm:px-6 lg:px-8">
             {canSeeOrders ? <QuickSearch /> : null}
-            <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
+            <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
               {!branchVisibility.hideBranches &&
               (user.workingBranchId === ALL_BRANCHES || user.workingBranch) ? (
                 <BranchSwitcher
@@ -156,7 +158,21 @@ export default async function DashboardLayout({
                   locked={Boolean(lockedBranch)}
                 />
               ) : null}
-              {canSeeOrders && canCreate(user, "orders") ? <NewOrderButton /> : null}
+              <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
+                {canSeeOrders && canCreate(user, "orders") ? <NewOrderButton /> : null}
+                {/* Хонх + аватар: desktop (sidebar-тай) үед л; утсан дээр MobileTopbar-т байгаа. */}
+                <div className="hidden items-center gap-2 lg:flex">
+                  <StaffNotificationBell initialUnread={unreadNotifications} variant="boxed" />
+                  <Link
+                    href="/dashboard/profile"
+                    title={userName}
+                    aria-label={`Профайл — ${userName}`}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] text-[13px] font-semibold text-[var(--oc-panel)] transition-opacity hover:opacity-90"
+                  >
+                    {initials.toUpperCase()}
+                  </Link>
+                </div>
+              </div>
             </div>
             <BranchRosterSync
               lockedBranchId={lockedBranch?.branchId ?? null}

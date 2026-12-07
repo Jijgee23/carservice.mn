@@ -12,9 +12,11 @@ import { NotificationBell } from "./notification-bell";
 export function StaffNotificationBell({
   initialUnread,
   align,
+  variant,
 }: {
   initialUnread: number;
   align?: "left" | "right";
+  variant?: "ghost" | "boxed";
 }) {
   return (
     <NotificationBell
@@ -25,6 +27,7 @@ export function StaffNotificationBell({
       markAllRead={markAllStaffNotificationsRead}
       historyHref="/dashboard/notifications"
       align={align}
+      variant={variant}
     />
   );
 }

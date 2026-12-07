@@ -23,15 +23,6 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-function PinIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-      <circle cx="12" cy="10" r="3" />
-    </svg>
-  );
-}
-
 function GridIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -118,28 +109,16 @@ export function BranchSwitcher({
   const filtered = q ? branches.filter((b) => b.name.toLowerCase().includes(q)) : branches;
   const searchable = branches.length > SEARCH_THRESHOLD;
 
+  // Дизайны загвар: ногоон цэг + салбарын нэр (+ сум) — 44px хүрээтэй товч.
   const chip = (
     <>
-      <span
-        className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${
-          currentIsAll
-            ? "bg-violet-500/15 text-violet-300 light:text-violet-700"
-            : "bg-[var(--oc-accent)]/15 text-[var(--oc-accent)]"
-        }`}
-      >
-        {currentIsAll ? <GridIcon /> : <PinIcon />}
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--oc-ok)] opacity-50 motion-reduce:hidden" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--oc-ok)]" />
       </span>
-      <span className="flex min-w-0 flex-col text-left leading-tight">
-        <span className="flex items-center gap-1.5 font-plex-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
-          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          </span>
-          {currentIsAll ? "Харж буй" : "Ажиллаж буй салбар"}
-        </span>
-        <span className="max-w-[12rem] truncate text-[13px] font-semibold text-[var(--oc-ink)]" title={currentName}>
-          {currentName}
-        </span>
+      <span className="sr-only">{currentIsAll ? "Харж буй:" : "Ажиллаж буй салбар:"}</span>
+      <span className="min-w-0 truncate text-sm text-[var(--oc-ink)]" title={currentName}>
+        {currentName}
       </span>
     </>
   );
@@ -149,12 +128,12 @@ export function BranchSwitcher({
   if (!canSwitch) {
     return (
       <div
-        className="flex h-10 min-w-0 flex-1 sm:flex-none items-center gap-2.5 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel)] pl-1.5 pr-3"
+        className="flex h-11 min-w-0 flex-1 sm:flex-none sm:max-w-[16rem] items-center gap-2 rounded-[10px] border border-[var(--oc-line2)] bg-[var(--oc-panel)] px-3.5"
         title={locked ? "Өнөөдрийн ажлын хувиараар тогтоосон тул өөрчлөх боломжгүй." : `${firstName}, та энэ салбарт ажиллаж байна.`}
       >
         {chip}
         {locked ? (
-          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-[var(--oc-muted3)] light:bg-black/[0.05]">
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-[var(--oc-muted3)] light:bg-black/[0.05]">
             <LockIcon />
             Хувиар
           </span>
@@ -164,7 +143,7 @@ export function BranchSwitcher({
   }
 
   return (
-    <div ref={containerRef} className="relative min-w-0 flex-1 sm:flex-none">
+    <div ref={containerRef} className="relative min-w-0 flex-1 sm:flex-none sm:max-w-[16rem]">
       <button
         type="button"
         onClick={() => {
@@ -174,21 +153,21 @@ export function BranchSwitcher({
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`${firstName}, ажиллах салбараа солих`}
-        className={`group flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border bg-[var(--oc-panel)] pl-1.5 pr-2 transition-colors ${
+        className={`group flex h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border bg-[var(--oc-panel)] px-3.5 transition-colors ${
           open
             ? "border-[var(--oc-accent)]/50 ring-2 ring-[var(--oc-accent)]/15"
-            : "border-[var(--oc-line)] hover:border-[var(--oc-line2)] hover:bg-[var(--oc-panel2)]"
+            : "border-[var(--oc-line2)] hover:bg-[var(--oc-panel2)]"
         }`}
       >
         {chip}
-        <span className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--oc-muted3)] transition-colors group-hover:text-[var(--oc-ink2)]">
+        <span className="ml-auto grid shrink-0 place-items-center text-[var(--oc-ink)]">
           <svg
             width="14"
             height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
             className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
@@ -200,7 +179,7 @@ export function BranchSwitcher({
       </button>
 
       {open ? (
-        <div className="absolute left-0 sm:left-auto sm:right-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)]">
+        <div className="absolute left-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)]">
           <div className="px-4 pb-2 pt-3.5">
             <div className="text-[15px] font-semibold text-[var(--oc-ink)]">Ажиллах салбар</div>
             <div className="mt-0.5 text-xs text-[var(--oc-muted3)]">Сонгосон салбарын өгөгдөл харагдана.</div>

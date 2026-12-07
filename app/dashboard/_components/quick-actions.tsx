@@ -15,7 +15,7 @@ export function QuickSearch() {
     >
       <label
         htmlFor="quick-plate-search"
-        className="flex h-10 items-center gap-2 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-3 text-[var(--oc-muted3)] transition-colors focus-within:border-[var(--oc-line2)] focus-within:bg-[var(--oc-panel)]"
+        className="flex h-11 items-center gap-2 rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-3 text-[var(--oc-muted3)] transition-colors focus-within:border-[var(--oc-line2)] focus-within:bg-[var(--oc-panel)]"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -42,7 +42,7 @@ export function NewOrderButton() {
   return (
     <Link
       href="/dashboard/orders/new"
-      className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--oc-accent)] px-4 text-sm font-semibold text-[var(--oc-carbon)] transition-opacity hover:opacity-90"
+      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--oc-accent)] px-4 text-sm font-semibold text-[var(--oc-carbon)] transition-opacity hover:opacity-90"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14" />

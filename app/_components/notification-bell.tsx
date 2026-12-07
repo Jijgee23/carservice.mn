@@ -22,6 +22,8 @@ type Props = {
   // Dropdown-ийн тэгшлэлт. Зүүн талын sidebar-д "left" (баруун тийш нээгдэнэ),
   // баруун талын header/topbar-д "right" (default).
   align?: "left" | "right";
+  // "boxed": ерөнхий header-ийн 44px хүрээтэй товч (дизайны загвар).
+  variant?: "ghost" | "boxed";
 };
 
 function timeAgo(iso: string): string {
@@ -107,6 +109,7 @@ export function NotificationBell({
   markAllRead,
   historyHref,
   align = "right",
+  variant = "ghost",
 }: Props) {
   const [unread, setUnread] = useState(initialUnread);
   const [open, setOpen] = useState(false);
@@ -255,11 +258,19 @@ export function NotificationBell({
         aria-label={unread > 0 ? `Мэдэгдэл — ${unread} уншаагүй` : "Мэдэгдэл"}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-          open
-            ? "bg-[var(--oc-accent)]/12 text-[var(--oc-accent)]"
-            : "text-[var(--oc-muted3)] hover:bg-white/[0.06] hover:text-[var(--oc-ink2)] light:hover:bg-black/[0.05]"
-        }`}
+        className={
+          variant === "boxed"
+            ? `relative flex h-11 w-11 items-center justify-center rounded-[10px] border bg-[var(--oc-panel)] transition-colors ${
+                open
+                  ? "border-[var(--oc-accent)]/50 text-[var(--oc-accent)]"
+                  : "border-[var(--oc-line2)] text-[var(--oc-muted)] hover:bg-[var(--oc-panel2)] hover:text-[var(--oc-ink)]"
+              }`
+            : `relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+                open
+                  ? "bg-[var(--oc-accent)]/12 text-[var(--oc-accent)]"
+                  : "text-[var(--oc-muted3)] hover:bg-white/[0.06] hover:text-[var(--oc-ink2)] light:hover:bg-black/[0.05]"
+              }`
+        }
       >
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
