@@ -9,6 +9,20 @@ CARCARE.MN — Хөгжүүлэлтийн түүх (Dev history)
 2026-12-07  ·  суурь commit 7a06bef (feat(orders): restyle order page components to the new design)
 ------------------------------------------------------------------------
 
+Засварын хуудас — ажлын мөрийн явц: modern dropdown, hover-оор нээгдэнэ
+------------------------------------------------------------------------
+- Хэрэглэгч: «ажлын мөрний төлөв солих dropdown modern, hover үед dropmenu нээх».
+- Шинэ [id]/item-status-menu.tsx: native <select>-ийн оронд өнгөт pill trigger (цэг + нэр +
+  сум) ба цэс (цэг, нэр, сонгосонд ✓). Hover-той төхөөрөмжид (hover:hover, pointer:fine)
+  хулгана авчрахад нээгдэж, 160ms хоцроолттой хаагдана (trigger↔цэсийн зайд гүүр); утсан дээр
+  дарж нээнэ. role=menu/menuitemradio, Enter/↓ нээх, ↑↓ Home End, Esc. Хүснэгт overflow-x-auto
+  тул цэс position:fixed — тайрагдахгүй, доор зай хүрэхгүй бол дээш нээгдэнэ; гүйлгэх/гадна
+  дарахад хаагдана. Optimistic утга + changeOrderItemStatusAction хэвээр, хүлээх үед pulse цэг.
+- globals.css: @keyframes oc-menu-in (+ prefers-reduced-motion).
+- tests/mechanic-usability: touch хэмжээний assertion шинэ компонент руу (h-9 → sm:h-7).
+- Шалгалт: tsc/eslint цэвэр, npm test 2144/2144, playwright: hover нээх/цэс рүү шилжихэд нээлттэй/
+  гарахад хаах, гарын товч, Esc; console алдаагүй. Явц өөрчилж туршаагүй (өгөгдөл хөндөөгүй).
+
 Шинэ засварын хуудас — хэсгүүдийн доторх элементүүдийг нягтруулав
 ------------------------------------------------------------------------
 - Хэрэглэгч: «Гомдол, хүлээн авалт, Төлбөрийн нөхцөл, Машин, үйлчлүүлэгч доторх comp-ууд хэт том».

@@ -70,6 +70,8 @@ test("own-scope editors (mechanics) cannot cancel the whole order and get a comp
 test("item status disabled reasons are visible as text on touch screens", () => {
   const items = read("app/dashboard/orders/[id]/order-items.tsx");
   assert.match(items, /\{disabledReason \? \(\s*<span className="w-\[9\.5rem\] text-\[10\.5px\]/);
-  assert.match(items, /!py-2 !px-2 !text-\[13px\] sm:!py-1/);
+  // Явцын dropdown: утсан дээр хуруунд том (36px), desktop-д нягт (28px).
+  const menu = read("app/dashboard/orders/[id]/item-status-menu.tsx");
+  assert.match(menu, /h-9 w-\[9\.5rem\][^"`]*text-\[13px\][^"`]*sm:h-7 sm:text-xs/);
   assert.match(items, /Эхлүүлсний дараа бөглөнө/);
 });

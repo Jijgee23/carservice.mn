@@ -16,6 +16,7 @@ import {
 } from "@/app/_actions/orders";
 import { ConfirmForm } from "@/app/_components/confirm-form";
 import { useOptionalToast } from "@/app/_components/toast";
+import { ItemStatusMenu } from "./item-status-menu";
 import {
   ITEM_KIND_LABEL,
   SERVICE_ITEM_STATUSES,
@@ -461,13 +462,13 @@ function ItemStatusSelect({
 
   return (
     <div className="flex flex-col gap-0.5">
-    <select
-      name="status"
+    <ItemStatusMenu
       value={optimisticStatus}
-      disabled={disabledReason !== null || pending}
+      options={statuses}
+      disabled={disabledReason !== null}
+      pending={pending}
       title={disabledReason ?? "Явц өөрчлөх"}
-      onChange={(e) => {
-        const next = e.currentTarget.value as ServiceItemStatus;
+      onSelect={(next) => {
         startTransition(async () => {
           setOptimisticStatus(next);
           const fd = new FormData();
@@ -477,15 +478,7 @@ function ItemStatusSelect({
           if (result?.error) toast?.error(result.error);
         });
       }}
-      // Утсан дээр хуруугаар дарахад хангалттай том; desktop-д нягт.
-      className="compact-input !py-2 !px-2 !text-[13px] sm:!py-1 sm:!px-1.5 sm:!text-[11px] !rounded-lg !w-[9.5rem] disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      {statuses.map((s) => (
-        <option key={s} value={s}>
-          {SERVICE_ITEM_STATUS_LABEL[s]}
-        </option>
-      ))}
-    </select>
+    />
     {/* Touch дэлгэцэд title tooltip харагддаггүй — шалтгааныг бичгээр. */}
     {disabledReason ? (
       <span className="w-[9.5rem] text-[10.5px] leading-snug text-[var(--oc-muted3)] whitespace-normal">

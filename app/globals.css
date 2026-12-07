@@ -815,3 +815,20 @@ select.compact-input option:disabled {
     break-inside: avoid;
   }
 }
+
+/* Dropdown цэс нээгдэх (item-status-menu г.м.). */
+@keyframes oc-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[oc-menu-in"] {
+    animation: none !important;
+  }
+}
