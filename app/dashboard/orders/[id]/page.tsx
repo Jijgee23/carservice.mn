@@ -379,7 +379,7 @@ export default async function OrderDetailPage({
 
   return (
     <div className="flex-1 w-full min-h-0">
-      <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-[18px] p-4 sm:px-8 sm:py-6">
+      <div className="flex w-full flex-col gap-[18px] p-4 sm:px-8 sm:py-6">
         {/* Толгой: гарчиг + машин/үйлчлүүлэгч/мастер, баруун талд үйлдлүүд */}
         <div className="flex flex-wrap items-start gap-4">
           <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">

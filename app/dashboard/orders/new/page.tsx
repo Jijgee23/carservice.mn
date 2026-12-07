@@ -211,7 +211,7 @@ export default async function NewOrderPage({
 
   return (
     <div className="w-full flex-1 min-h-0">
-     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 p-4 sm:px-8 sm:py-6">
+     <div className="flex w-full flex-col gap-5 p-4 sm:px-8 sm:py-6">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-[1_1_360px] flex-col gap-1.5">
           <nav aria-label="Замчлал" className="text-[13px] text-[var(--oc-muted3)]">
