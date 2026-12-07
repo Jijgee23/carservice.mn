@@ -16,6 +16,7 @@ import {
   updateOrderAction,
 } from "@/app/_actions/orders";
 import { IntakeSection, NO_INTAKE_RULES, hasIntakeRequirements, type IntakeRules } from "./intake-section";
+import { DialogTile, FormDialog } from "./form-dialog";
 import {
   getBranchDaySchedulePreview,
   type BranchDaySchedulePreview,
@@ -300,6 +301,7 @@ export function OrderForm({
   // илгээсний дараа uncontrolled талбарыг дахин тохируулдаг тул сервер
   // validation алдаа буцахад бичсэн утга алга болдог байсан (QA #16).
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [notesOpen, setNotesOpen] = useState(false);
   // Хүлээн авах зураг staging хийгдэж байх үед илгээхийг түр хориглоно.
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [durationValues, setDurationValues] = useState({ hours: "", minutes: "" });
@@ -1371,11 +1373,35 @@ export function OrderForm({
         </section>
 
         <section className={NEW_CARD}>
-          <SectionHead n={3} title="Гомдол, хүсэлт" aside="заавал биш" />
-          <div className="flex flex-col gap-1.5">
-            {notesInput}
-            {fe.notes ? <p className="text-xs text-red-400 light:text-red-600">{fe.notes}</p> : null}
+          <SectionHead n={3} title="Гомдол, хүлээн авалт" />
+          <div className="flex flex-wrap gap-3">
+            <DialogTile
+              title="Гомдол, хүсэлт"
+              hint={fe.notes ?? (notes.trim() ? notes.trim() : "Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлт")}
+              state={fe.notes ? "error" : notes.trim() ? "filled" : "empty"}
+              onClick={() => setNotesOpen(true)}
+              icon={
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+                  <path d="M8.5 10.5h7M8.5 13.5h4.5" />
+                </svg>
+              }
+            />
+            {showIntake ? (
+              <IntakeSection error={fe.intake} rules={intakeRules} onBusyChange={setIntakeBusy} dialog />
+            ) : null}
           </div>
+          <FormDialog
+            open={notesOpen}
+            onClose={() => setNotesOpen(false)}
+            title="Гомдол, хүсэлт"
+            description="Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлтийг тэмдэглэнэ."
+          >
+            <div className="flex flex-col gap-1.5 [&_textarea]:min-h-[160px]">
+              {notesInput}
+              {fe.notes ? <p className="text-xs text-red-400 light:text-red-600">{fe.notes}</p> : null}
+            </div>
+          </FormDialog>
         </section>
 
         <section data-tour="new-order-payment" className={NEW_CARD}>
@@ -1419,11 +1445,6 @@ export function OrderForm({
           </div>
         </section>
 
-        {showIntake ? (
-          <section className={NEW_CARD}>
-            <IntakeSection error={fe.intake} rules={intakeRules} onBusyChange={setIntakeBusy} card />
-          </section>
-        ) : null}
       </div>
 
       <aside className="flex min-w-0 max-w-full flex-[1_1_300px] flex-col gap-3 lg:sticky lg:top-4 lg:max-w-[380px]">

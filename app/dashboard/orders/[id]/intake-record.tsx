@@ -139,7 +139,7 @@ export function IntakeRecord({ notes, photos, signaturePath, mileageKm, checklis
                 onClick={() => openAt(null)}
                 aria-label="Гарын үсэг харах"
                 title="Үйлчлүүлэгчийн гарын үсэг"
-                className="block h-12 w-16 overflow-hidden rounded-lg border border-[var(--oc-line)] bg-white p-1 hover:opacity-90"
+                className="block h-12 w-16 overflow-hidden rounded-lg border border-[var(--oc-line)] bg-[#fff] p-1 hover:opacity-90"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- /uploads нь runtime файл */}
                 <img src={signaturePath} alt="Үйлчлүүлэгчийн гарын үсэг" className="h-full w-full object-contain" />
@@ -329,7 +329,7 @@ function IntakeDetails({
           <img
             src={signaturePath}
             alt="Үйлчлүүлэгчийн гарын үсэг"
-            className="h-24 rounded-[10px] border border-[var(--oc-line)] bg-white"
+            className="h-24 rounded-[10px] border border-[var(--oc-line)] bg-[#fff]"
           />
         ) : (
           <p className="text-sm text-[var(--oc-muted3)]">Гарын үсэг аваагүй.</p>

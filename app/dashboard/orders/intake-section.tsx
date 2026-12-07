@@ -4,6 +4,7 @@ import { compressImage, COMPRESS_FAILED } from "@/lib/client/compress-image";
 import { useEffect, useRef, useState } from "react";
 import { stageIntakeFileAction } from "@/app/_actions/order-intake";
 import { Field } from "@/app/_components/landing-ops-ui";
+import { DialogTile, FormDialog } from "./form-dialog";
 import { INTAKE_NOTES_MAX, INTAKE_PHOTOS_MAX, formatMileageKm } from "@/lib/orders/order-intake";
 import {
   CHECKLIST_NOTE_MAX,
@@ -56,18 +57,18 @@ export function IntakeSection({
   onBusyChange,
   className = "",
   rules = NO_INTAKE_RULES,
-  card = false,
+  dialog = false,
 }: {
   error?: string;
   onBusyChange: (busy: boolean) => void;
   className?: string;
   rules?: IntakeRules;
-  /** Шинэ хуудасны карт загвар: нээх товч нь бүтэн өргөнтэй гарчиг мөр болно. */
-  card?: boolean;
+  /** Шинэ хуудас: товч-карт + modal (талбарууд маягтын дотор хэвээр илгээгдэнэ). */
+  dialog?: boolean;
 }) {
   const required = hasIntakeRequirements(rules);
   // Заавал бөглөх зүйлтэй бол анхнаасаа нээлттэй.
-  const [open, setOpen] = useState(required);
+  const [open, setOpen] = useState(required && !dialog);
   const [checks, setChecks] = useState<Record<string, { status: ChecklistStatus | ""; note: string }>>({});
   const [notes, setNotes] = useState("");
   // Гүйлт: цифрийг тайлбартайгаар таслалаар бүлэглэнэ ("152,300"); илгээхдээ таслалгүй тоо.
@@ -155,12 +156,21 @@ export function IntakeSection({
       ? `Бүртгэсэн: ${summary.join(", ")}`
       : required
         ? `Заавал: ${requiredLabels.join(", ")}. Үүсгэсний дараа засах боломжгүй.`
-        : card
+        : dialog
           ? "Гүйлт, гадна байдал, зураг, гарын үсэг. Үүсгэсний дараа засах боломжгүй."
           : "Машины одоогийн байдал (заавал биш). Үүсгэсний дараа засах боломжгүй.";
 
-  return (
-    <div className={`min-w-0 flex flex-col gap-3 ${className}`} data-tour="new-order-intake">
+  const errorList =
+    allErrors.length > 0 ? (
+      <ul role="alert" className="text-xs text-red-400 light:text-red-600 flex flex-col gap-0.5">
+        {allErrors.map((e, i) => (
+          <li key={i}>{e}</li>
+        ))}
+      </ul>
+    ) : null;
+
+  const hiddenInputs = (
+    <>
       {/* Хаасан ч бичсэн зүйл илгээгдэнэ — санамсаргүй алдахгүйн тулд. */}
       <input type="hidden" name="intakeNotes" value={notes} />
       <input type="hidden" name="intakeMileageKm" value={mileageDigits} />
@@ -169,56 +179,11 @@ export function IntakeSection({
       ))}
       {signature ? <input type="hidden" name="intakeSignaturePath" value={signature} /> : null}
       {answered.length > 0 ? <input type="hidden" name="intakeChecklist" value={checklistValue} /> : null}
+    </>
+  );
 
-      {card ? (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex w-full items-center gap-3 text-left"
-        >
-          <span
-            aria-hidden="true"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--oc-panel2)] font-plex-mono text-[13px] font-medium text-[var(--oc-muted3)]"
-          >
-            {open ? "−" : "+"}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <b className="text-base font-semibold text-[var(--oc-ink)]">
-              Машины байдал, хүлээн авалт
-              {required ? null : <span className="font-normal text-[var(--oc-muted3)]"> (заавал биш)</span>}
-            </b>
-            <span className="text-xs text-[var(--oc-muted3)]">{intakeHint}</span>
-          </span>
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className={`shrink-0 text-[var(--oc-muted3)] transition-transform ${open ? "rotate-180" : ""}`}
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      ) : (
-        <div className="flex items-center gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="rounded-md border border-[var(--oc-line)] px-3 py-1.5 text-sm font-medium text-[var(--oc-ink2)] hover:bg-[var(--oc-line2)]"
-          >
-            {open ? "▾" : "▸"} Хүлээн авах
-          </button>
-          <span className="text-xs text-[var(--oc-muted3)]">{intakeHint}</span>
-        </div>
-      )}
-
-      {open ? (
-        <div className="flex flex-col gap-4 rounded-[10px] border border-[var(--oc-line)] p-4">
+  const body = (
+        <div className={dialog ? "flex flex-col gap-5" : "flex flex-col gap-4 rounded-[10px] border border-[var(--oc-line)] p-4"}>
           <div className="w-40">
             <Field label={<>Гүйлт (км){rules.requireMileage ? <Req /> : null}</>} htmlFor="intakeMileageInput">
               <input
@@ -357,7 +322,7 @@ export function IntakeSection({
             {signature ? (
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- /uploads нь runtime файл */}
-                <img src={signature} alt="Гарын үсэг" className="h-20 rounded-md border border-[var(--oc-line)] bg-white" />
+                <img src={signature} alt="Гарын үсэг" className="h-20 rounded-md border border-[var(--oc-line)] bg-[#fff]" />
                 <button type="button" onClick={() => { setSignature(null); setSignatureUnsaved(false); }} className="text-xs text-[var(--oc-muted2)] underline">
                   Дахин зурах
                 </button>
@@ -367,15 +332,68 @@ export function IntakeSection({
             )}
           </div>
         </div>
-      ) : null}
+  );
 
-      {allErrors.length > 0 ? (
-        <ul role="alert" className="text-xs text-red-400 light:text-red-600 flex flex-col gap-0.5">
-          {allErrors.map((e, i) => (
-            <li key={i}>{e}</li>
-          ))}
-        </ul>
-      ) : null}
+  if (dialog) {
+    const missing = required && summary.length === 0;
+    return (
+      <>
+        {hiddenInputs}
+        <DialogTile
+          tour="new-order-intake"
+          title="Хүлээн авах"
+          hint={allErrors[0] ?? (signatureUnsaved && !signature ? "Гарын үсэг хадгалаагүй — «Гарын үсэг хадгалах» дарна уу." : intakeHint)}
+          state={
+            allErrors.length > 0 || (signatureUnsaved && !signature)
+              ? "error"
+              : summary.length > 0
+                ? "filled"
+                : missing
+                  ? "required"
+                  : "empty"
+          }
+          onClick={() => setOpen(true)}
+          icon={
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 4h6l1 2h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3z" />
+              <path d="M9 13l2 2 4-4" />
+            </svg>
+          }
+        />
+        <FormDialog
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Машины байдал, хүлээн авалт"
+          description={required ? `Заавал: ${requiredLabels.join(", ")}. Үүсгэсний дараа засах боломжгүй.` : "Гүйлт, гадна байдал, зураг, гарын үсэг. Үүсгэсний дараа засах боломжгүй."}
+        >
+          <div className="flex flex-col gap-4">
+            {body}
+            {errorList}
+          </div>
+        </FormDialog>
+      </>
+    );
+  }
+
+  return (
+    <div className={`min-w-0 flex flex-col gap-3 ${className}`} data-tour="new-order-intake">
+      {hiddenInputs}
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="rounded-md border border-[var(--oc-line)] px-3 py-1.5 text-sm font-medium text-[var(--oc-ink2)] hover:bg-[var(--oc-line2)]"
+        >
+          {open ? "▾" : "▸"} Хүлээн авах
+        </button>
+        <span className="text-xs text-[var(--oc-muted3)]">{intakeHint}</span>
+      </div>
+
+      {open ? body : null}
+
+      {errorList}
     </div>
   );
 }
@@ -451,7 +469,7 @@ function SignaturePad({
         onPointerMove={onMove}
         onPointerUp={stop}
         onPointerLeave={stop}
-        className="w-full max-w-sm aspect-[3/1] rounded-md border border-[var(--oc-line)] bg-white touch-none cursor-crosshair"
+        className="w-full max-w-sm aspect-[3/1] rounded-md border border-[var(--oc-line)] bg-[#fff] touch-none cursor-crosshair"
       />
       <div className="flex items-center gap-3">
         <button
