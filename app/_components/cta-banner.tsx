@@ -8,10 +8,10 @@ export function CtaBanner() {
         <div className="relative flex flex-wrap items-center justify-between gap-10 sm:gap-12">
           <div>
             <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-semibold tracking-[-0.03em] text-[var(--oc-ink)] text-balance">
-              Сервисээ дараагийн түвшинд гарга
+              Сервисээ дараагийн түвшинд гаргаарай
             </h2>
             <p className="mt-3.5 max-w-[560px] text-[16px] leading-relaxed text-[var(--oc-muted)]">
-              Энгийн багцаар үнэгүй эхлээрэй — төлбөртэй багцыг үнэгүй туршиж үзнэ. Карт хэрэггүй.
+              Энгийн багцаар үнэгүй эхлээрэй — төлбөртэй багцыг үнэгүй туршиж үзээрэй. Карт шаардахгүй.
             </p>
           </div>
           <div className="flex flex-wrap shrink-0 gap-3">

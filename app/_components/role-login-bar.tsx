@@ -12,8 +12,8 @@ export function RoleLoginBar() {
           className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full hover:text-[var(--oc-accent-text)] transition-colors [&>svg]:w-3.5 [&>svg]:h-3.5"
         >
           <WrenchIcon />
-          <span className="sm:hidden">Ажилтан</span>
-          <span className="hidden sm:inline">Засварын газрын ажилтан</span>
+          <span className="sm:hidden">Ажилтнаар</span>
+          <span className="hidden sm:inline">Засварын газрын ажилтнаар нэвтрэх</span>
         </Link>
         <span aria-hidden="true" className="text-[var(--oc-line)]">|</span>
         <Link
@@ -21,7 +21,7 @@ export function RoleLoginBar() {
           className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full hover:text-[var(--oc-accent-text)] transition-colors [&>svg]:w-3.5 [&>svg]:h-3.5"
         >
           <CarIcon />
-          <span className="sm:hidden">Хэрэглэгч</span>
+          <span className="sm:hidden">Хэрэглэгчээр</span>
           <span className="hidden sm:inline">Хэрэглэгчээр нэвтрэх</span>
         </Link>
       </div>

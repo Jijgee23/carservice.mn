@@ -11,7 +11,7 @@ export async function AppDownload() {
     {
       key: "customer",
       title: "Хэрэглэгчийн апп",
-      body: "Ойролцоох засварын газар хайх, цаг захиалах, машиныхаа засварын түүх, мэдэгдлээ утаснаасаа.",
+      body: "Ойролцоох засварын газар хайх, цаг захиалах, машиныхаа засварын түүхийг харах, мэдэгдлээ утаснаасаа хүлээн авна.",
       links: links.customer,
     },
     {
@@ -26,7 +26,7 @@ export async function AppDownload() {
   return (
     <Container className="pt-24">
       <div id="apps" className="scroll-mt-24">
-        <Eyebrow>Мобайл апп</Eyebrow>
+        <Eyebrow>Гар утасны апп</Eyebrow>
         <h2 className="mt-4 text-2xl sm:text-3xl lg:text-[34px] font-semibold tracking-[-0.03em] text-[var(--oc-ink)]">
           Аппаа татаж аваарай
         </h2>

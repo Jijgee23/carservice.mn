@@ -1,7 +1,5 @@
 import { formerPlate } from "@/lib/vehicle-plate";
-import { nextOrderAction } from "@/lib/orders/next-action";
 import { orderCompleteBlocker } from "@/lib/orders/order-complete-guard";
-import { NextActionBanner } from "./next-action-banner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@/app/generated/prisma/client";
@@ -26,15 +24,13 @@ import { tenantVisibleTemplateWhere } from "@/lib/diagnostics";
 import { customerLabel } from "@/lib/customers";
 import type { ServiceKind } from "@/lib/services";
 import {
-  ORDER_STATUS_BADGE,
   ORDER_STATUS_LABEL,
+  ORDER_STATUS_TONE,
   ORDER_STATUS_TRANSITIONS,
-  PAYMENT_STATUS_BADGE,
   PAYMENT_STATUS_LABEL,
-  INTERNAL_BADGE,
+  PAYMENT_STATUS_TONE,
   INTERNAL_LABEL,
   INTERNAL_PAYMENT_NOTE,
-  POSTPAID_BADGE,
   POSTPAID_LABEL,
   POSTPAID_SETTLEMENT_NOTE,
   type OrderStatus,
@@ -61,6 +57,8 @@ import { listPickerAccounts } from "@/lib/payment-account-service";
 import { StatusControls } from "./status-controls";
 import { formatDuration } from "@/lib/category-duration";
 import { OrderForm } from "../order-form";
+import { OrderPageTour } from "./order-tour";
+import { FlagChip, StatusChip } from "@/app/_components/status-chip";
 import { vehicleOwnerIsOrganization } from "@/lib/vehicles/owner-kind";
 
 export const metadata = {
@@ -307,19 +305,6 @@ export default async function OrderDetailPage({
   };
   const completeBlocker = orderCompleteBlocker(completeGuardInput);
   const completeBlockedReason = completeBlocker?.message ?? null;
-  // «Дараагийн алхам»: одоо яг юу хийхийг толгойн доор нэг мөрөөр хэлнэ.
-  const nextAction = nextOrderAction({
-    status,
-    canEdit: canEditOrder,
-    canTakePayment: canRecordPayments,
-    cashSessionOpen,
-    isInternal: order.isInternal,
-    hasRemaining: remainingDecimal.gt(0),
-    activeItems: activeItems.length,
-    unfilledDiagnostics: unfilledDiagnosticItems.length,
-    unfinishedItems: unfinishedItemsCount,
-    blocker: completeBlocker,
-  });
   // Ижил оношилгоо нэг засварын хуудсанд давхардаж болохгүй тул аль хэдийн
   // нэмэгдсэн загваруудыг "+ Мөр нэмэх" сонголтоос хасна.
   const usedDiagnosticTemplateIds = new Set(
@@ -338,11 +323,26 @@ export default async function OrderDetailPage({
         <span className="text-[var(--oc-muted)]">#{order.number}</span>
       </nav>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">
-            Засварын хуудас #{order.number}
-          </h1>
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">
+              Засварын хуудас #{order.number}
+            </h1>
+            {/* Төлөв (өнгөт цэгтэй) → шинж чанар (хүрээтэй, саармаг). Товчнуудаас тусдаа. */}
+            <div data-tour="order-badges" className="flex flex-wrap items-center gap-1.5">
+              <StatusChip tone={ORDER_STATUS_TONE[status]} pulse={status === "IN_PROGRESS"}>
+                {ORDER_STATUS_LABEL[status]}
+              </StatusChip>
+              {order.isInternal ? null : (
+                <StatusChip tone={PAYMENT_STATUS_TONE[paymentStatus]}>
+                  {PAYMENT_STATUS_LABEL[paymentStatus]}
+                </StatusChip>
+              )}
+              {order.isInternal ? <FlagChip icon={<BuildingIcon />}>{INTERNAL_LABEL}</FlagChip> : null}
+              {order.isPostpaid ? <FlagChip icon={<ContractIcon />}>{POSTPAID_LABEL}</FlagChip> : null}
+            </div>
+          </div>
           <p className="text-sm text-[var(--oc-muted3)] mt-1">
             {customerLabel(order.customer)} · {order.vehicle.plate}
             {formerPlate(order.plateSnapshot, order.vehicle.plate) ? (
@@ -353,48 +353,25 @@ export default async function OrderDetailPage({
             ) : null}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {order.isInternal ? (
-            <span
-              className={`font-plex-mono text-[11px] px-3 py-1.5 rounded-full ${INTERNAL_BADGE}`}
-            >
-              {INTERNAL_LABEL}
-            </span>
-          ) : null}
-          {order.isPostpaid ? (
-            <span
-              className={`font-plex-mono text-[11px] px-3 py-1.5 rounded-full ${POSTPAID_BADGE}`}
-            >
-              {POSTPAID_LABEL}
-            </span>
-          ) : null}
-          {order.isInternal ? null : (
-            <span
-              className={`font-plex-mono text-[11px] px-3 py-1.5 rounded-full ${PAYMENT_STATUS_BADGE[paymentStatus]}`}
-            >
-              {PAYMENT_STATUS_LABEL[paymentStatus]}
-            </span>
-          )}
-          <span
-            className={`font-plex-mono text-[11px] px-3 py-1.5 rounded-full ${ORDER_STATUS_BADGE[status]}`}
-          >
-            {ORDER_STATUS_LABEL[status]}
-          </span>
+        <div className="flex items-center gap-2">
           <Link
             href={`/dashboard/orders/${order.id}/print`}
-            className="rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] hover:text-[var(--oc-ink)] hover:border-[var(--oc-line2)] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] hover:text-[var(--oc-ink)] hover:border-[var(--oc-line2)] transition-colors"
           >
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" />
+              <path d="M6 14h12v7H6z" />
+            </svg>
             Хэвлэх
           </Link>
+          <OrderPageTour />
         </div>
       </div>
-
-      {nextAction ? <NextActionBanner action={nextAction} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 flex flex-col gap-6">
           <section id="order-items" className="scroll-mt-20 rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] relative z-10">
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--oc-line)]">
+            <div data-tour="order-items" className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--oc-line)]">
               <div>
                 <h2 className="font-semibold text-[var(--oc-ink)]">Үйлчилгээ</h2>
                 <p className="text-xs text-[var(--oc-muted3)] mt-0.5">
@@ -422,20 +399,18 @@ export default async function OrderDetailPage({
                     Гүйцэтгэл · {completedItemsCount}/{activeItems.length} дууссан
                   </span>
                   <span
-                    className={`font-plex-mono text-xs font-semibold tabular-nums ${
-                      progressPercent >= 100
+                    className={`font-plex-mono text-xs font-semibold tabular-nums ${progressPercent >= 100
                         ? "text-emerald-400 light:text-emerald-600"
                         : "text-[var(--oc-accent-text)]"
-                    }`}
+                      }`}
                   >
                     {progressPercent}%
                   </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-[width] duration-300 ${
-                      progressPercent >= 100 ? "bg-emerald-500" : "bg-[var(--oc-accent)]"
-                    }`}
+                    className={`h-full rounded-full transition-[width] duration-300 ${progressPercent >= 100 ? "bg-emerald-500" : "bg-[var(--oc-accent)]"
+                      }`}
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
@@ -473,7 +448,7 @@ export default async function OrderDetailPage({
             )}
 
             {isEditable && canEditOrder ? (
-              <div className="px-5 py-4 border-t border-[var(--oc-line)] bg-[var(--oc-panel2)]">
+              <div data-tour="order-add-item" className="px-5 py-4 border-t border-[var(--oc-line)] bg-[var(--oc-panel2)]">
                 <AddItemForm
                   orderId={order.id}
                   services={services.map((s) => ({
@@ -532,7 +507,7 @@ export default async function OrderDetailPage({
           {/* Эцсийн төлөвт карт харуулахгүй — статус нь дээд badge-д аль
               хэдийн байгаа тул давхардана */}
           {allowedTransitions.length > 0 ? (
-            <div id="order-status" className="scroll-mt-20 relative rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
+            <div id="order-status" data-tour="order-status" className="scroll-mt-20 relative rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
               <h2 className="font-semibold text-[var(--oc-ink)] mb-4 text-sm">Төлөв</h2>
               <StatusControls
                 orderId={order.id}
@@ -548,7 +523,7 @@ export default async function OrderDetailPage({
           ) : null}
 
           {order.isInternal ? (
-            <div className="rounded-[10px] border border-slate-500/25 bg-slate-500/[0.08] p-5 text-sm">
+            <div data-tour="order-payment" className="rounded-[10px] border border-slate-500/25 bg-slate-500/[0.08] p-5 text-sm">
               <h2 className="font-semibold text-[var(--oc-ink)] mb-2 text-sm">Төлбөр</h2>
               <p className="text-xs text-slate-300 light:text-slate-700">{INTERNAL_PAYMENT_NOTE}</p>
               <div className="mt-3 flex items-center justify-between">
@@ -559,85 +534,83 @@ export default async function OrderDetailPage({
               </div>
             </div>
           ) : (
-          <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-[var(--oc-ink)] text-sm">Төлбөр</h2>
-              <span
-                className={`font-plex-mono text-[11px] px-2.5 py-1 rounded-full ${PAYMENT_STATUS_BADGE[paymentStatus]}`}
-              >
-                {PAYMENT_STATUS_LABEL[paymentStatus]}
-              </span>
-            </div>
-            <dl className="space-y-2 text-sm mb-4">
-              <div className="flex items-center justify-between">
-                <dt className="text-[var(--oc-muted3)] text-xs">Нийт дүн</dt>
-                <dd className="font-plex-mono text-[var(--oc-ink2)]">
-                  {formatTugrik(order.totalAmount?.toString() ?? "0")}
-                </dd>
+            <div data-tour="order-payment" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-semibold text-[var(--oc-ink)] text-sm">Төлбөр</h2>
+                <StatusChip tone={PAYMENT_STATUS_TONE[paymentStatus]}>
+                  {PAYMENT_STATUS_LABEL[paymentStatus]}
+                </StatusChip>
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн</dt>
-                <dd className="font-plex-mono text-[var(--oc-ink2)]">
-                  {order.paidAmount
-                    ? formatTugrik(order.paidAmount.toString())
-                    : "—"}
-                </dd>
-              </div>
-              {order.paidAt ? (
+              <dl className="space-y-2 text-sm mb-4">
                 <div className="flex items-center justify-between">
-                  <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн огноо</dt>
-                  <dd className="font-plex-mono text-[var(--oc-ink2)] text-xs">
-                    {order.paidAt.toLocaleString("mn-MN", { hour12: false })}
+                  <dt className="text-[var(--oc-muted3)] text-xs">Нийт дүн</dt>
+                  <dd className="font-plex-mono text-[var(--oc-ink2)]">
+                    {formatTugrik(order.totalAmount?.toString() ?? "0")}
                   </dd>
                 </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн</dt>
+                  <dd className="font-plex-mono text-[var(--oc-ink2)]">
+                    {order.paidAmount
+                      ? formatTugrik(order.paidAmount.toString())
+                      : "—"}
+                  </dd>
+                </div>
+                {order.paidAt ? (
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн огноо</dt>
+                    <dd className="font-plex-mono text-[var(--oc-ink2)] text-xs">
+                      {order.paidAt.toLocaleString("mn-MN", { hour12: false })}
+                    </dd>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between pt-2 mt-1 border-t border-[var(--oc-line)]">
+                  <dt className="text-[var(--oc-ink2)] text-xs font-semibold">Үлдэгдэл</dt>
+                  {new Prisma.Decimal(remainingAmount).gt(0) ? (
+                    <dd className="font-plex-mono text-lg font-semibold text-[var(--oc-warn)]">
+                      {formatTugrik(remainingAmount)}
+                    </dd>
+                  ) : (
+                    <dd className="font-plex-mono text-lg font-semibold text-emerald-300 light:text-emerald-700">
+                      ✓ {formatTugrik("0")}
+                    </dd>
+                  )}
+                </div>
+              </dl>
+              {order.isPostpaid ? (
+                <p className="text-xs text-sky-400/90 light:text-sky-700 mb-4 -mt-1">
+                  Дараа төлбөрт засварын хуудас — төлбөрийг гэрээгээр нэгтгэн төлнө.
+                </p>
               ) : null}
-              <div className="flex items-center justify-between pt-2 mt-1 border-t border-[var(--oc-line)]">
-                <dt className="text-[var(--oc-ink2)] text-xs font-semibold">Үлдэгдэл</dt>
-                {new Prisma.Decimal(remainingAmount).gt(0) ? (
-                  <dd className="font-plex-mono text-lg font-semibold text-[var(--oc-warn)]">
-                    {formatTugrik(remainingAmount)}
-                  </dd>
-                ) : (
-                  <dd className="font-plex-mono text-lg font-semibold text-emerald-300 light:text-emerald-700">
-                    ✓ {formatTugrik("0")}
-                  </dd>
-                )}
-              </div>
-            </dl>
-            {order.isPostpaid ? (
-              <p className="text-xs text-sky-400/90 light:text-sky-700 mb-4 -mt-1">
-                Дараа төлбөрт засварын хуудас — төлбөрийг гэрээгээр нэгтгэн төлнө.
-              </p>
-            ) : null}
-            {(orderPayments.length > 0 || canRecordPayments || (canEditPayments && canSettle && paymentStatus !== "PAID")) ? (
-              <div id="order-payments" className="scroll-mt-20 mt-4 pt-4 border-t border-[var(--oc-line)]">
-                <div className="font-plex-mono text-[10.5px] text-[var(--oc-muted3)] uppercase tracking-[0.1em] mb-2">
-                  Төлбөрүүд
-                </div>
-                <OrderPaymentsList
-                  orderId={order.id}
-                  payments={orderPayments.map((p) => ({
-                    id: p.id,
-                    amount: p.amount.toString(),
-                    method: p.method,
-                    status: p.status,
-                    createdAt: p.createdAt.toISOString(),
-                    bankId: p.bankId,
-                    bankLabel: bankRef(p.bankAccount).bankLabel,
-                    settlementId: p.settlementId,
-                    locked: lockedPaymentIds.has(p.id),
-                  }))}
-                  banks={pickerAccounts}
-                  canManageAccounts={hasPermission(user, "cash.manage")}
-                  cashSessionOpen={cashSessionOpen}
-                  remaining={remainingAmount}
-                  canRecord={canRecordPayments && canSettle}
-                  canReverse={canReversePayments && canSettle}
-                  qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID"}
-                  qpayConfigured={qpayReady}
-                  pendingQPay={
-                    pendingOrderPayment
-                      ? {
+              {(orderPayments.length > 0 || canRecordPayments || (canEditPayments && canSettle && paymentStatus !== "PAID")) ? (
+                <div id="order-payments" className="scroll-mt-20 mt-4 pt-4 border-t border-[var(--oc-line)]">
+                  <div className="font-plex-mono text-[10.5px] text-[var(--oc-muted3)] uppercase tracking-[0.1em] mb-2">
+                    Төлбөрүүд
+                  </div>
+                  <OrderPaymentsList
+                    orderId={order.id}
+                    payments={orderPayments.map((p) => ({
+                      id: p.id,
+                      amount: p.amount.toString(),
+                      method: p.method,
+                      status: p.status,
+                      createdAt: p.createdAt.toISOString(),
+                      bankId: p.bankId,
+                      bankLabel: bankRef(p.bankAccount).bankLabel,
+                      settlementId: p.settlementId,
+                      locked: lockedPaymentIds.has(p.id),
+                    }))}
+                    banks={pickerAccounts}
+                    canManageAccounts={hasPermission(user, "cash.manage")}
+                    cashSessionOpen={cashSessionOpen}
+                    remaining={remainingAmount}
+                    canRecord={canRecordPayments && canSettle}
+                    canReverse={canReversePayments && canSettle}
+                    qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID"}
+                    qpayConfigured={qpayReady}
+                    pendingQPay={
+                      pendingOrderPayment
+                        ? {
                           id: pendingOrderPayment.id,
                           qrImage: pendingOrderPayment.qrImage,
                           urls: Array.isArray(pendingOrderPayment.qpayUrls)
@@ -645,18 +618,18 @@ export default async function OrderDetailPage({
                             : [],
                           amount: pendingOrderPayment.amount.toString(),
                         }
-                      : null
-                  }
-                />
-                {settlementLocked ? (
-                  <p className="mt-2 text-xs text-[var(--oc-muted3)]">{POSTPAID_SETTLEMENT_NOTE}</p>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+                        : null
+                    }
+                  />
+                  {settlementLocked ? (
+                    <p className="mt-2 text-xs text-[var(--oc-muted3)]">{POSTPAID_SETTLEMENT_NOTE}</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           )}
 
-          <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 text-sm">
+          <div data-tour="order-details" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 text-sm">
             <h2 className="font-semibold text-[var(--oc-ink)] mb-4 text-sm">Дэлгэрэнгүй</h2>
             <dl className="space-y-3">
               <Row label="Үйлчлүүлэгч">
@@ -705,13 +678,13 @@ export default async function OrderDetailPage({
               <Row label="Товлосон">
                 {order.scheduledAt
                   ? order.scheduledAt.toLocaleString("mn-MN", {
-                      year: "numeric",
-                      month: "short",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: false,
-                    })
+                    year: "numeric",
+                    month: "short",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  })
                   : "—"}
               </Row>
               {order.startedAt ? (
@@ -805,3 +778,19 @@ function Row({
   );
 }
 
+function BuildingIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4" />
+    </svg>
+  );
+}
+
+function ContractIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}

@@ -64,7 +64,7 @@ export function Nav() {
             <ThemeToggle variant="icon" />
             <Link
               href="/page/login"
-              title="Засварын газрын ажилтан нэвтрэх (хэрэглэгч дээд мөрөөс)"
+              title="Засварын газрын ажилтнаар нэвтрэх. Хэрэглэгч дээд мөрөөс нэвтэрнэ."
               className="text-[14px] text-[var(--oc-ink2)] hover:text-[var(--oc-accent-text)] transition-colors px-3 py-2"
             >
               Нэвтрэх
@@ -124,14 +124,14 @@ export function Nav() {
                   onClick={() => setOpen(false)}
                   className="h-11 inline-flex items-center justify-center rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel)] text-sm font-medium text-[var(--oc-ink2)]"
                 >
-                  Ажилтан нэвтрэх
+                  Ажилтнаар нэвтрэх
                 </Link>
                 <Link
                   href="/login"
                   onClick={() => setOpen(false)}
                   className="h-11 inline-flex items-center justify-center rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel)] text-sm font-medium text-[var(--oc-ink2)]"
                 >
-                  Хэрэглэгч нэвтрэх
+                  Хэрэглэгчээр нэвтрэх
                 </Link>
                 <Link
                   href="/page/signup"

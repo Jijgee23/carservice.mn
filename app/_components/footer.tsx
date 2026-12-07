@@ -24,7 +24,7 @@ export async function Footer() {
             <Brand size="sm" />
           </Link>
           <p className="mt-3.5 max-w-[300px] text-[13.5px] leading-relaxed text-[var(--oc-muted3)]">
-            {CONTACT.org} — авто үйлчилгээний ухаалаг платформ.
+            {CONTACT.org} — авто сервисийн нэгдсэн платформ.
           </p>
           {hasSocial ? (
             <div className="flex items-center gap-2 mt-4">
@@ -125,7 +125,7 @@ export async function Footer() {
 
       <div className="border-t border-[var(--oc-line2)]">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-[18px] font-plex-mono text-[12px] text-[var(--oc-muted2)] text-center">
-          {CONTACT.copyright} Developed by{" "}
+          {CONTACT.copyright} Хөгжүүлсэн:{" "}
           <a
             href={CONTACT.developerUrl}
             target="_blank"

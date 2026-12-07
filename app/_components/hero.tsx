@@ -17,7 +17,7 @@ const jobs: Job[] = [
   },
   {
     car: "Hyundai Sonata",
-    meta: "5678 УНМ · Тормосны наклад",
+    meta: "5678 УНМ · Тоормосны колодок",
     status: "Явцтай",
     progress: { step: "2/4 шат", percent: 52 },
   },
@@ -43,15 +43,14 @@ export async function Hero() {
         <div>
           <StatusPill>
             {tenants > 0
-              ? `${formatCount(tenants)} сервис төв carservice дээр ажиллаж байна`
+              ? `${formatCount(tenants)} засварын газар Carservice-ийг ашиглаж байна`
               : "Авто сервисийн нэгдсэн платформ"}
           </StatusPill>
           <h1 className="mt-7 text-4xl sm:text-5xl lg:text-[60px] font-semibold leading-[1.08] lg:leading-[1.04] tracking-[-0.03em] text-[var(--oc-ink)] text-balance">
-            Авто засвар, авто сервисийн ажлыг <span className="text-[var(--oc-accent)]">нэг урсгал</span> болгоно.
+            Засвар, сервисийн ажлаа <span className="text-[var(--oc-accent)]">нэг урсгал</span> болгоно.
           </h1>
           <p className="mt-6 max-w-[520px] text-lg leading-relaxed text-[var(--oc-muted)] text-pretty">
-            Carservice нь авто засвар, авто сервисийн газруудад засварын хуудас, ажлын хуваарь, нөөц, тайланг;
-            Жолоочид ойролцоох авто засварт цаг захиалах, засварын түүхээ харахыг нэг платформ дээр нэгтгэдэг.
+            Carservice нь засварын газруудад засварын хуудас, ажлын хуваарь, нөөц, тайлангийн систем, жолооч нарт ойролцоох засварын газарт цаг захиалах, засварын түүхээ харах боломжийг нэг платформд нэгтгэнэ.
           </p>
           <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap gap-3">
             <ButtonPrimary href="/page/signup">Үнэгүй эхлүүлэх</ButtonPrimary>

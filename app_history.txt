@@ -6,6 +6,44 @@ CARCARE.MN — Хөгжүүлэлтийн түүх (Dev history)
 
 
 ------------------------------------------------------------------------
+2026-12-04  ·  суурь commit 1ed4f85 (fix(orders): service order UI/UX audit quick wins)
+------------------------------------------------------------------------
+
+Засварын хуудас — «Заавар» (QuickTour onboarding: spotlight + coach-mark)
+------------------------------------------------------------------------
+- Дахин ашиглагдах widget app/_components/quick-tour/ (гадны сангүй): QuickTour (provider + portal),
+  Spotlight (blur+бүдэг overlay, clip-path evenodd rounded нүх, шар хүрээ/glow, алхам солиход 300ms
+  гулсана), TourCard (badge, гарчиг, тайлбар, dots, Skip/Back/Next/custom actions), useTour
+  (state machine, localStorage `tour:<id>:v<n>:done`, keyboard →/←/Enter/Esc, focus trap),
+  position.ts (auto/flip/clamp 16px, <640px bottom-sheet). role=dialog, aria-live «Алхам n / N»,
+  prefers-reduced-motion, touch товч ≥44px.
+- Анхаар: clip-path-ийн гадна тэгш өнцөгтийг viewport-оос хэт том (100000px) өгвөл Chromium
+  backdrop-filter-ийн blur нүх болон картыг ч бүрхэж зурдаг — viewport хэмжээтэй байлгах.
+- Засварын хуудас (orders/[id]): data-tour="order-*" target-ууд, толгойд «Заавар» товч (дахин үзэх),
+  8 алхам (танилцуулга → дараагийн алхам → төлөв/төлбөрийн тэмдэг → үйлчилгээ → төлөв солих →
+  төлбөр → дэлгэрэнгүй → «Мөр нэмэх»). Эрх/төлвөөс шалтгаалж байхгүй хэсгийн алхмыг алгасна.
+  Текст өөрчилбөл order-tour.tsx-ийн ORDER_TOUR_VERSION-г өсгөнө.
+- Шалгалт: tsc + eslint цэвэр; түр /tour-demo mock дээр Playwright (1440×900, 390×780) — 8 алхам
+  гарын товчоор, карт үргэлж viewport дотор, reload-д дахин гарахгүй, «Заавар»/Esc, console error 0.
+  Mock хуудсыг дараа нь устгасан.
+- Өнгө: шар/саарал hardcode-ыг системийн --oc-* token руу шилжүүлэв (primary --oc-accent-fill,
+  хүрээ/идэвхтэй цэг --oc-accent, badge/focus --oc-accent-text, карт --oc-panel/--oc-ink/--oc-muted3)
+  — light/dark хоёуланд дагана. Token болон IBM Plex фонт dashboard-ын `.landing-ops` wrapper дээр
+  тул QuickTour `portalTarget=".landing-ops"`-оор тэр дотор portal хийнэ (body руу бол token алга).
+- Төлөвийн чип (засварын хуудасны толгой + Төлбөр карт): шинэ app/_components/status-chip.tsx —
+  StatusChip (өнгөт цэг + --oc-* tint, саармаг --oc-ink2 текст, 24px; «Хийгдэж байна» pulse) ба
+  FlagChip («Дотоод», «Дараа төлбөрт» — хүрээтэй, саармаг, icon). lib/orders.ts: ORDER_STATUS_TONE,
+  PAYMENT_STATUS_TONE. Чипүүд гарчгийн хажууд, «Хэвлэх»/«Заавар» товч баруун талд тусдаа.
+  Шалтгаан: өмнө чип ба товч ижил хэлбэр/өндөртэй нэг мөрөнд, 4 өнгө өрсөлддөг, blue/sky палитраас
+  гадуур, dark панель дээр өнгөт 12px текст ~3.5–4:1 (AA-аас доош). Бусад хуудсууд (жагсаалт,
+  account, календарь) хуучин *_BADGE хэвээр — дараа нь StatusChip руу шилжүүлж болно.
+- «Дараагийн алхам» banner-ыг засварын хуудаснаас хасав (хэрэглэгчийн хүсэлтээр): next-action-banner.tsx
+  устгав, page.tsx-ээс nextOrderAction тооцоо/render, зааврын «Дараагийн алхам» алхам (одоо 7 алхам),
+  tests/order-next-action.test.ts-ийн page-wiring тест хасав. lib/orders/next-action.ts (цэвэр функц) ба
+  түүний unit тест үлдсэн — docs/mobile-tasks.md-д мобайл next-action-д төлөвлөгдсөн.
+
+
+------------------------------------------------------------------------
 2026-12-03  ·  суурь commit 7237951 (fix(landing): UI/UX audit fixes — pricing CTA, real stats, contrast, a11y)
 ------------------------------------------------------------------------
 

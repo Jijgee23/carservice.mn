@@ -3,19 +3,19 @@ import { Container, Eyebrow } from "./landing-ops-ui";
 const STEPS = [
   {
     kicker: "1 / Бүртгүүлэх",
-    title: "Салбараа үүсгэж тохируулна",
-    desc: "Имэйлээрээ 2 минутын дотор салбараа үүсгэж тохируулна.",
+    title: "Салбараа үүсгэнэ",
+    desc: "Имэйлээрээ 2 минутын дотор бүртгүүлж, салбараа тохируулна.",
     active: true,
   },
   {
     kicker: "2 / Багаа урих",
     title: "Ажилтнуудаа урина",
-    desc: "Менежер, мастер, кассчдаа үүрэгтэйгээр урина — хандалт хязгаарлагдсан.",
+    desc: "Менежер, мастер, кассын ажилтнаа үүргээр нь урина — эрхийг нь хязгаарлана.",
     active: false,
   },
   {
     kicker: "3 / Ажиллагаа",
-    title: "Удирдлагаа эхлүүлэх",
+    title: "Ажлаа эхлүүлэх",
     desc: "Засварын хуудас үүсгэж, машины түүх хөтлөж, тайлангаа шууд харна.",
     active: false,
   },
@@ -27,7 +27,7 @@ export function HowItWorks() {
       <div id="hows" className="scroll-mt-24">
         <Eyebrow>Хэрхэн ажилладаг</Eyebrow>
         <h2 className="mb-10 mt-4 text-3xl sm:text-4xl lg:text-[40px] font-semibold tracking-[-0.03em] text-[var(--oc-ink)]">
-          3 алхамд үйлчилгээгээ онлайн болго
+          3 алхамд үйлчилгээгээ онлайн болгоорой
         </h2>
         <div className="grid gap-6 md:grid-cols-3">
           {STEPS.map((step) => (

@@ -47,7 +47,7 @@ export function PricingCards({ plans }: { plans: PlanCardData[] }) {
               <div className="text-[18px] font-semibold text-[var(--oc-ink2)]">{p.name}</div>
               {p.highlighted ? (
                 <span className="shrink-0 rounded bg-[var(--oc-accent-fill)] px-2.5 py-1 font-plex-mono text-[11.5px] tracking-[0.06em] text-[var(--oc-on-accent)]">
-                  ХАМГИЙН ТОХИРОМЖТОЙ
+                  Хамгийн тохиромжтой
                 </span>
               ) : null}
             </div>

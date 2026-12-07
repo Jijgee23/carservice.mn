@@ -68,8 +68,8 @@ export const PLAN_LIMIT_META: Record<
     sortOrder: 120,
   },
   enable_staff_schedule: {
-    label: "Ажлын хувиар",
-    description: "Ажилтны ажлын хувиар төлөвлөх, харах",
+    label: "Ажлын хуваарь",
+    description: "Ажилтны ажлын хуваарь төлөвлөх, харах",
     kind: "BOOLEAN",
     sortOrder: 125,
   },

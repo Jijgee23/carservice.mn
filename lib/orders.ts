@@ -25,6 +25,14 @@ export const ORDER_STATUS_BADGE: Record<OrderStatus, string> = {
     "bg-red-500/10 text-red-400 border border-red-500/20 light:bg-red-100 light:border-red-300 light:text-red-700",
 };
 
+// StatusChip-ийн өнгө (app/_components/status-chip.tsx) — системийн --oc-* палитр.
+export const ORDER_STATUS_TONE: Record<OrderStatus, "neutral" | "info" | "warn" | "ok" | "danger"> = {
+  SCHEDULED: "neutral",
+  IN_PROGRESS: "info",
+  COMPLETED: "ok",
+  CANCELLED: "danger",
+};
+
 // Аль статус руу шилжих боломжтой вэ?
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   SCHEDULED: ["IN_PROGRESS", "CANCELLED"],
@@ -60,6 +68,12 @@ export const PAYMENT_STATUS_BADGE: Record<PaymentStatus, string> = {
     "bg-[var(--oc-warn)]/15 text-[var(--oc-warn)] border border-[var(--oc-warn)]/25",
   PAID:
     "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 light:bg-emerald-100 light:border-emerald-300 light:text-emerald-700",
+};
+
+export const PAYMENT_STATUS_TONE: Record<PaymentStatus, "neutral" | "info" | "warn" | "ok" | "danger"> = {
+  UNPAID: "danger",
+  PARTIAL: "warn",
+  PAID: "ok",
 };
 
 // --- Захиалгын төлбөрийн арга (OrderPayment.method) -----------------------

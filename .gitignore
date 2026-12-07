@@ -60,3 +60,8 @@ image.png
 
 # Local import test spreadsheets
 /tests/fixtures/*_import_test.xlsx
+
+# Guide videos & generated audio — keep local, never deploy
+/public/videos/
+/scripts/video/
+*.wav

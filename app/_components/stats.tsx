@@ -6,15 +6,15 @@ import { formatCount, getLandingStats } from "./landing-stats";
 export async function Stats() {
   const s = await getLandingStats();
   const items = [
-    s.tenants > 0 && { value: formatCount(s.tenants), label: "Сервис төв" },
+    s.tenants > 0 && { value: formatCount(s.tenants), label: "Засварын газар" },
     s.ordersLast30d > 0 && {
       value: formatCount(s.ordersLast30d),
-      label: "Засварын хуудас / сүүлийн 30 хоног",
+      label: "Сүүлийн 30 хоногийн засварын хуудас",
     },
     s.makes > 0 && { value: formatCount(s.makes), label: "Машины марк" },
     s.rating != null && {
       value: `${s.rating.toFixed(1)}★`,
-      label: `Дундаж үнэлгээ · ${formatCount(s.reviewCount)} үнэлгээ`,
+      label: `Дундаж үнэлгээ (${formatCount(s.reviewCount)} үнэлгээ)`,
     },
   ].filter((x): x is { value: string; label: string } => Boolean(x));
   if (items.length === 0) return null;

@@ -35,7 +35,7 @@ const PLAN_META: Record<
     cta: "Үнийн санал авах",
     href: "/page/quote?plan=business",
     highlighted: true,
-    fallbackPrice: "Захиалгат",
+    fallbackPrice: "Үнийн саналаар",
   },
   ENTERPRISE: {
     name: "Энтерпрайз",
@@ -43,7 +43,7 @@ const PLAN_META: Record<
     cta: "Үнийн санал авах",
     href: "/page/quote",
     highlighted: false,
-    fallbackPrice: "Захиалгат",
+    fallbackPrice: "Үнийн саналаар",
   },
 };
 
@@ -58,7 +58,7 @@ export async function Pricing() {
   const plans: PlanCardData[] = PLAN_ORDER.map((plan) => {
     const meta = PLAN_META[plan];
 
-    // Төлбөртэй багцын үнийг нийтэд харуулахгүй — «Захиалгат» + үнийн санал авах.
+    // Төлбөртэй багцын үнийг нийтэд харуулахгүй — «Үнийн саналаар» + үнийн санал авах.
     // (Бодит үнэ PlanPrice-д хэвээр; нэвтэрсэн тенант өөрийн хуудсанд харна.)
     const price = plan === "FREE" ? "Үнэгүй" : meta.fallbackPrice;
     const period = "";
@@ -95,7 +95,7 @@ export async function Pricing() {
           Жижиг сервисээс эхлээд сүлжээ хүртэл
         </h2>
         <p className="mb-10 text-[15.5px] text-[var(--oc-muted2)]">
-          Хэдхэн машинаар үнэгүй эхэлж, бизнесийнхээ хэмжээгээр өс. Бизнес, Энтерпрайз багцад танай хэрэгцээнд тааруулсан үнийн санал өгнө.
+          Үнэгүй эхэлж, бизнесийнхээ хэмжээгээр өсөөрэй. Бизнес, Энтерпрайз багцад танай хэрэгцээнд тааруулсан үнийн санал өгнө.
         </p>
 
         <PricingCards plans={plans} />

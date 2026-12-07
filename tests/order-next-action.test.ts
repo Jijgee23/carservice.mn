@@ -109,19 +109,3 @@ test("guard refactor: blocker kinds follow the same order and messages as the ol
     null,
   );
 });
-
-test("order detail page wires the banner from the shared guard and exposes the jump anchors", async () => {
-  const { readFileSync } = await import("node:fs");
-  const { dirname, resolve } = await import("node:path");
-  const { fileURLToPath } = await import("node:url");
-  const here = dirname(fileURLToPath(import.meta.url));
-  const page = readFileSync(resolve(here, "../app/dashboard/orders/[id]/page.tsx"), "utf8");
-  assert.match(page, /nextOrderAction\(\{/);
-  assert.match(page, /blocker: completeBlocker,/);
-  assert.match(page, /\{nextAction \? <NextActionBanner action=\{nextAction\} \/> : null\}/);
-  // every anchor the pure function can emit exists on the page
-  for (const id of ["order-items", "order-status", "order-payments"]) assert.ok(page.includes(`id="${id}"`), id);
-  const banner = readFileSync(resolve(here, "../app/dashboard/orders/[id]/next-action-banner.tsx"), "utf8");
-  assert.match(banner, /role="status"/);
-  assert.match(banner, /href=\{`#\$\{action\.anchor\}`\}/);
-});
