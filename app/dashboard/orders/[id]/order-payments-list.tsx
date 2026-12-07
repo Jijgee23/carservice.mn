@@ -8,13 +8,11 @@ import {
   type OrderPaymentActionState,
 } from "@/app/_actions/order-payments";
 import Link from "next/link";
-import { Btn } from "@/app/_components/landing-ops-ui";
 import { ConfirmationDialog } from "@/app/_components/confirm-form";
 import { NO_OPEN_SESSION_REASON, NoOpenSessionNotice } from "../../cash/session-warning";
 import { PaymentMethodModal, choiceBankValue, type PaymentAccountOption, type PaymentChoice } from "../../_components/payment-method-modal";
 import { QPayPanel, type PendingOrderPayment } from "./qpay-widget";
 import {
-  ORDER_PAYMENT_METHOD_BADGE,
   ORDER_PAYMENT_METHOD_LABEL,
   ORDER_PAYMENT_STATUS_LABEL,
   formatTugrik,
@@ -35,6 +33,36 @@ export type OrderPaymentRow = {
 
 const SETTLEMENT_LOCKED_HINT = "Нэгдсэн тооцооны төлбөрийг тооцоогоор нь цуцална уу.";
 const CLOSED_SESSION_LOCKED_HINT = CASH_SESSION_ENTRY_LOCKED_MESSAGE;
+
+// Дизайн: 40px өндөр, 10px радиус, 14px текст. QPay — бараан (ink) дүүргэлттэй,
+// бэлэн/карт — secondary outline.
+const PAY_BTN_BASE =
+  "inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-2.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+const PAY_BTN_INK =
+  "bg-[var(--oc-ink)] font-semibold text-[var(--oc-panel)] hover:opacity-90 disabled:hover:opacity-50";
+const PAY_BTN_SECONDARY =
+  "border border-[var(--oc-line)] bg-[var(--oc-panel)] font-medium text-[var(--oc-ink)] hover:bg-[var(--oc-panel2)] disabled:hover:bg-[var(--oc-panel)]";
+
+function QrIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4" />
+    </svg>
+  );
+}
+
+function CashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6 12h.01M18 12h.01" />
+    </svg>
+  );
+}
 
 function ReverseButton({ orderId, payment, sessionOpen }: { orderId: string; payment: OrderPaymentRow; sessionOpen: boolean }) {
   const [state, formAction, pending] = useActionState<OrderPaymentActionState, FormData>(
@@ -68,8 +96,12 @@ function ReverseButton({ orderId, payment, sessionOpen }: { orderId: string; pay
         type="submit"
         disabled={sessionLocked || pending || !sessionOpen}
         title={sessionLocked ? CLOSED_SESSION_LOCKED_HINT : !sessionOpen ? NO_OPEN_SESSION_REASON : "Төлбөрийн бүртгэлийг буцаах"}
-        className="shrink-0 min-h-6 rounded px-1.5 text-[var(--oc-muted2)] hover:text-red-400 light:hover:text-red-600 transition-colors disabled:opacity-50 disabled:hover:text-[var(--oc-muted2)]"
+        className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-[var(--oc-muted3)] transition-colors hover:bg-[var(--oc-panel2)] hover:text-[var(--oc-accent-text)] disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-[var(--oc-muted3)]"
       >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 7v6h6" />
+          <path d="M3 13a9 9 0 1 0 3-7.7L3 8" />
+        </svg>
         {pending ? "Буцааж байна…" : "Цуцлах"}
       </button>
       <ConfirmationDialog
@@ -89,7 +121,7 @@ function ReverseButton({ orderId, payment, sessionOpen }: { orderId: string; pay
       ) : !sessionOpen ? (
         <NoOpenSessionNotice className="max-w-[14rem] text-right" />
       ) : state && !state.ok && state.message ? (
-        <span role="alert" className="max-w-[14rem] text-right text-red-400 light:text-red-600">{state.message}</span>
+        <span role="alert" className="max-w-[14rem] text-right text-xs text-[var(--oc-accent-text)]">{state.message}</span>
       ) : null}
     </form>
   );
@@ -160,6 +192,21 @@ export function OrderPaymentsList({
     setModalOpen(true);
   }
 
+  // Дизайны 2 товчтой grid: QPay → modal QPay дээр, «Бэлэн / карт» → modal
+  // анхдагч (бэлэн) мөрөн дээр. Аль нэг нь л боломжтой бол openModal-ийн хуучин
+  // нэг товч хэвээр (бүтэн өргөнөөр).
+  function openQPay() {
+    setModalInitial({ method: "QPAY", bank: "" });
+    setModalOpen(true);
+  }
+  function openRecord() {
+    setModalInitial(undefined);
+    setModalOpen(true);
+  }
+
+  const canRecordRemaining = canRecord && hasRemaining;
+  const entryDisabled = !cashSessionOpen && !pendingQPay;
+
   // Урьдчилан хэвээр байсан recordOrderPaymentAction-ийг ижил payload-оор
   // (orderId, method, amount, bank) дуудна; серверийн алдааг modal-д буцаана.
   async function recordPayment(choice: PaymentChoice, amount: string) {
@@ -179,74 +226,99 @@ export function OrderPaymentsList({
   return (
     <div className="flex flex-col gap-3">
       {payments.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {payments.map((p) => (
-            <li
-              key={p.id}
-              className={`flex items-start justify-between gap-3 rounded-lg border px-2.5 py-1.5 text-xs ${p.status === "CANCELLED"
-                ? "border-[var(--oc-line)] opacity-50"
-                : "border-[var(--oc-line)] bg-[var(--oc-panel2)]"
-                }`}
-            >
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 flex-1">
-                <span
-                  className={`shrink-0 font-plex-mono text-[10px] px-1.5 py-0.5 rounded-full ${ORDER_PAYMENT_METHOD_BADGE[p.method] ?? ORDER_PAYMENT_METHOD_BADGE.OTHER
-                    }`}
-                >
-                  {ORDER_PAYMENT_METHOD_LABEL[p.method] ?? p.method}
-                </span>
-                <span
-                  className={`font-plex-mono font-semibold tabular-nums ${p.status === "CANCELLED" ? "line-through" : "text-[var(--oc-ink2)]"}`}
-                >
-                  {formatTugrik(p.amount)}
-                </span>
-                <span className="shrink-0 text-[var(--oc-muted3)] whitespace-nowrap">
-                  {fmtDateTime(p.createdAt)}
-                </span>
-                {p.bankLabel ? (
-                  <span className="shrink-0 text-[var(--oc-muted3)]">{p.bankLabel}</span>
-                ) : null}
-                {p.settlementId ? (
-                  <Link
-                    href={`/dashboard/cash/settlements/${p.settlementId}`}
-                    className="shrink-0 text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
-                  >
-                    Нэгдсэн тооцоо
-                  </Link>
-                ) : null}
-                {p.status === "CANCELLED" ? (
-                  <span className="shrink-0 text-[var(--oc-muted3)]">
-                    · {ORDER_PAYMENT_STATUS_LABEL.CANCELLED}
+        <ul className="flex flex-col text-sm">
+          {payments.map((p) => {
+            const cancelled = p.status === "CANCELLED";
+            return (
+              <li
+                key={p.id}
+                className={`flex items-start justify-between gap-3 border-t border-[var(--oc-line2)] py-2.5 first:border-t-0 first:pt-0 ${cancelled ? "opacity-55" : ""}`}
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[var(--oc-ink)]">
+                    {ORDER_PAYMENT_METHOD_LABEL[p.method] ?? p.method}
+                    {p.bankLabel ? <span className="text-[var(--oc-muted3)]"> · {p.bankLabel}</span> : null}
                   </span>
-                ) : null}
-              </div>
-              {canReverse && p.status === "PAID" ? (
-                p.settlementId ? (
-                  <span className="max-w-[14rem] shrink-0 text-right text-[10px] text-[var(--oc-muted3)]">{SETTLEMENT_LOCKED_HINT}</span>
-                ) : (
-                  <ReverseButton orderId={orderId} payment={p} sessionOpen={cashSessionOpen} />
-                )
-              ) : null}
-            </li>
-          ))}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--oc-muted3)]">
+                    <span className="whitespace-nowrap font-plex-mono">{fmtDateTime(p.createdAt)}</span>
+                    {p.settlementId ? (
+                      <Link
+                        href={`/dashboard/cash/settlements/${p.settlementId}`}
+                        className="shrink-0 text-[var(--oc-accent-text)] transition-colors hover:text-[var(--oc-ink)]"
+                      >
+                        Нэгдсэн тооцоо
+                      </Link>
+                    ) : null}
+                    {cancelled ? <span className="shrink-0">· {ORDER_PAYMENT_STATUS_LABEL.CANCELLED}</span> : null}
+                  </span>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={`font-plex-mono font-medium tabular-nums ${cancelled ? "text-[var(--oc-muted3)] line-through" : "text-[var(--oc-ink)]"}`}
+                  >
+                    {formatTugrik(p.amount)}
+                  </span>
+                  {canReverse && p.status === "PAID" ? (
+                    p.settlementId ? (
+                      <span className="max-w-[14rem] text-right text-[10px] text-[var(--oc-muted3)]">{SETTLEMENT_LOCKED_HINT}</span>
+                    ) : (
+                      <ReverseButton orderId={orderId} payment={p} sessionOpen={cashSessionOpen} />
+                    )
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
       {lastChange ? (
-        <p role="status" className="text-xs font-semibold text-emerald-300 light:text-emerald-700">Хариулт өгөх: {formatTugrik(lastChange)}</p>
+        <p role="status" className="text-xs font-semibold text-[var(--oc-ok)]">Хариулт өгөх: {formatTugrik(lastChange)}</p>
       ) : null}
 
-      {(canRecord && hasRemaining) || qpayAvailable ? (
+      {canRecordRemaining || qpayAvailable ? (
         <div className="flex flex-col gap-2">
+          {canRecordRemaining && qpayAvailable ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={openQPay}
+                disabled={entryDisabled}
+                title={entryDisabled ? NO_OPEN_SESSION_REASON : "QPay-ээр төлөх"}
+                className={`${PAY_BTN_BASE} ${PAY_BTN_INK}`}
+              >
+                <QrIcon />
+                QPay
+              </button>
+              <button
+                type="button"
+                onClick={openRecord}
+                disabled={entryDisabled}
+                title={entryDisabled ? NO_OPEN_SESSION_REASON : "Төлбөр бүртгэх"}
+                className={`${PAY_BTN_BASE} ${PAY_BTN_SECONDARY}`}
+              >
+                <CashIcon />
+                Бэлэн / карт
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={openModal}
+              disabled={entryDisabled}
+              title={entryDisabled ? NO_OPEN_SESSION_REASON : undefined}
+              className={`${PAY_BTN_BASE} ${PAY_BTN_INK}`}
+            >
+              {canRecordRemaining ? <CashIcon /> : <QrIcon />}
+              {canRecordRemaining ? "Төлбөр бүртгэх" : "QPay-ээр төлөх"}
+            </button>
+          )}
           {pendingQPay && qpayAvailable ? (
             <p className="text-xs text-[var(--oc-muted3)]">
-              QPay төлбөр хүлээгдэж байна: {formatTugrik(pendingQPay.amount)}
+              QPay төлбөр хүлээгдэж байна: <span className="font-plex-mono">{formatTugrik(pendingQPay.amount)}</span>
             </p>
           ) : null}
-          <Btn type="button" size="md" onClick={openModal} disabled={!cashSessionOpen && !pendingQPay} title={!cashSessionOpen && !pendingQPay ? NO_OPEN_SESSION_REASON : undefined}>
-            {canRecord && hasRemaining ? "Төлбөр бүртгэх" : "QPay-ээр төлөх"}
-          </Btn>
-          {!cashSessionOpen && !pendingQPay ? <NoOpenSessionNotice /> : null}
+          {entryDisabled ? <NoOpenSessionNotice /> : null}
           <PaymentMethodModal
             mode="full"
             open={modalOpen}
@@ -255,7 +327,7 @@ export function OrderPaymentsList({
             banks={banks}
             canManageAccounts={canManageAccounts}
             includeQpay={qpayAvailable}
-            qpayOnly={!(canRecord && hasRemaining)}
+            qpayOnly={!canRecordRemaining}
             initial={modalInitial}
             defaultAmount={remaining}
             changeBase={remainingNum}

@@ -128,10 +128,14 @@ export function OrderItems({
   const visibleGroups =
     activeTab === "ALL" ? groups : groups.filter((g) => g.kind === activeTab);
 
+  const colCount = showActionColumn ? 6 : 5;
+  const thBase =
+    "px-2.5 py-2 font-plex-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--oc-muted3)] border-b border-[var(--oc-line2)]";
+
   return (
     <div>
       {/* Tabs */}
-      <div className="flex items-center gap-1.5 px-3 py-2.5 border-b border-[var(--oc-line)] overflow-x-auto">
+      <div className="flex items-center gap-1.5 px-[22px] py-3 border-b border-[var(--oc-line2)] overflow-x-auto">
         <TabButton
           active={activeTab === "ALL"}
           onClick={() => setTab("ALL")}
@@ -145,7 +149,6 @@ export function OrderItems({
             onClick={() => setTab(g.kind)}
             label={ITEM_KIND_LABEL[g.kind]}
             count={g.items.length}
-            kind={g.kind}
           />
         ))}
         {canViewHistory && cancelledCount > 0 ? (
@@ -158,9 +161,9 @@ export function OrderItems({
                 ? "Цуцлагдсан мөрүүдийг нуух"
                 : "Цуцлагдсан мөрүүдийг харах"
             }
-            className={`ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${showHistory
-              ? "bg-red-500/15 text-red-400 light:bg-red-100 light:text-red-700"
-              : "text-[var(--oc-muted2)] hover:text-[var(--oc-ink2)] hover:bg-white/[0.05]"
+            className={`ml-auto shrink-0 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${showHistory
+              ? "border-red-500/30 bg-red-500/15 text-red-400 light:bg-red-100 light:text-red-700"
+              : "border-[var(--oc-line)] text-[var(--oc-muted3)] hover:text-[var(--oc-ink)] hover:bg-[var(--oc-panel2)]"
               }`}
           >
             <svg
@@ -187,68 +190,69 @@ export function OrderItems({
       </div>
 
       {paymentLocked && (canEdit || canChangePrice) ? (
-        <p className="px-5 py-2 text-xs text-sky-400/90 light:text-sky-700 border-b border-[var(--oc-line)]">
+        <p className="px-[22px] py-2 text-xs text-sky-400/90 light:text-sky-700 border-b border-[var(--oc-line2)]">
           Төлбөр төлөгдсөн тул мөрийн үнэ засах, мөр цуцлах боломжгүй. Өөрчлөх бол эхлээд төлбөрийг буцаана уу.
         </p>
       ) : null}
 
       {items.some((i) => i.status === "COMPLETED") && (canEdit || canChangeStatus || canChangePrice) ? (
-        <p className="px-5 py-2 text-xs text-[var(--oc-muted3)] border-b border-[var(--oc-line)]">
+        <p className="px-[22px] py-2 text-xs text-[var(--oc-muted3)] border-b border-[var(--oc-line2)]">
           Дууссан ажлыг засах, цуцлах боломжгүй (явцыг буцааж болно, бөглөгдсөн оношилгооноос бусад). Алдааг засахын тулд шинэ мөр нэмнэ үү.
         </p>
       ) : null}
 
-      {/* Мөрүүд — багана толгойтой хүснэгт: Тоо / Нэгж үнэ / Дүн зэрэгцэнэ */}
+      {/* Мөрүүд — Нэр / Төрөл / Тоо / Нэгж үнэ / Дүн / үйлдэл */}
       <table className="w-full text-sm">
         <thead>
-          <tr className="font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] border-b border-[var(--oc-line)]">
-            <th className="text-left font-medium px-5 py-2">Үйлчилгээ</th>
-            <th className="hidden sm:table-cell text-right font-medium px-2 py-2 w-16">
+          <tr>
+            <th className={`${thBase} text-left pl-[22px]`}>Нэр</th>
+            <th className={`${thBase} hidden sm:table-cell text-left w-28`}>Төрөл</th>
+            <th className={`${thBase} hidden sm:table-cell text-right w-16`}>
               Тоо
             </th>
-            <th className="hidden sm:table-cell text-right font-medium px-2 py-2 w-28">
+            <th className={`${thBase} hidden sm:table-cell text-right w-32`}>
               Нэгж үнэ
             </th>
-            <th className="text-right font-medium px-5 py-2 w-32">Дүн</th>
-            {showActionColumn ? <th className="w-44" aria-label="Үйлдэл" /> : null}
+            <th className={`${thBase} text-right w-32 ${showActionColumn ? "" : "pr-[22px]"}`}>Дүн</th>
+            {showActionColumn ? (
+              <th className={`${thBase} w-44 pr-[22px]`} aria-label="Үйлдэл" />
+            ) : null}
           </tr>
         </thead>
         <tbody>
-          {visibleGroups.map((g, groupIndex) => (
+          {visibleGroups.map((g) => (
             <Fragment key={g.kind}>
-              {activeTab === "ALL" && groupIndex > 0 ? (
-                /* Бүлгүүдийн хоорондох цоо зай — эмх цэгцтэй харагдахын тулд
-                   мөр хоорондын нимгэн зураас (divide-y) биш, панелийн өнгөөр
-                   бодит завсар үлдээнэ. */
-                <tr aria-hidden="true">
-                  <td
-                    colSpan={showActionColumn ? 5 : 4}
-                    className="h-5 p-0 bg-[var(--oc-panel)]"
-                  />
-                </tr>
-              ) : null}
               {activeTab === "ALL" ? (
-                /* Бүлгийн гарчиг — зөвхөн зүүн талд нь бүлгийн өнгөт зураас. */
+                /* Бүлгийн гарчиг — нам гүм саарал зурвас, дэд дүнтэй. */
                 <tr className="bg-[var(--oc-panel2)]">
-                  <td
-                    colSpan={showActionColumn ? 5 : 4}
-                    className={`px-5 py-1.5 border-l ${ITEM_KIND_BORDER[g.kind]}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${ITEM_KIND_DOT[g.kind]}`}
-                      />
-                      <span className="font-plex-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--oc-muted3)]">
-                        {ITEM_KIND_LABEL[g.kind]} · {g.items.length}
-                      </span>
-                      <span className="ml-auto font-plex-mono text-xs text-[var(--oc-muted2)] tabular-nums">
-                        {formatTugrik(g.subtotal)}
-                      </span>
-                    </div>
-                  </td>
+                  {/* Утсан дээр Төрөл/Тоо/Нэгж үнэ нуугддаг тул colSpan-ыг тусад нь —
+                      эс бөгөөс хоосон багана нэмэгдэж хүснэгт өргөсдөг. */}
+                  {[
+                    { span: colCount, cls: "hidden sm:table-cell" },
+                    { span: colCount - 3, cls: "sm:hidden" },
+                  ].map(({ span, cls }) => (
+                    <td
+                      key={cls}
+                      colSpan={span}
+                      className={`${cls} px-[22px] py-1.5 border-b border-[var(--oc-line2)]`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-plex-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--oc-muted3)]">
+                          {ITEM_KIND_LABEL[g.kind]} · {g.items.length}
+                        </span>
+                        {/* Утсан дээр хүснэгт хэвтээ гүйлгэгддэг тул дэд дүн тасардаг — мөр бүрийн
+                            дүн ба нийт дүн харагдах тул энд нууна. */}
+                        {cls === "sm:hidden" ? null : (
+                          <span className="ml-auto font-plex-mono text-[11px] font-medium text-[var(--oc-muted3)] tabular-nums">
+                            {formatTugrik(g.subtotal)}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  ))}
                 </tr>
               ) : null}
-              {g.items.map((it, itemIndex) => {
+              {g.items.map((it) => {
                 const status = it.status as ServiceItemStatus;
                 const cancelled = status === "CANCELLED";
                 // Дууссан ажил түгжигдсэн — засах/цуцлахыг сервер ч хориглоно. Явцыг
@@ -261,23 +265,29 @@ export function OrderItems({
                 const rowStatuses = needsReport
                   ? CHANGEABLE_STATUSES.filter((s) => s !== "COMPLETED")
                   : CHANGEABLE_STATUSES;
-                // Бүлгийг ялгах зорилгоор (Бүгд tab) зөвхөн зүүн талд нь
-                // бүлгийн өнгөт зураас зурна.
-                const boxed = activeTab === "ALL";
-                const groupBorder = ITEM_KIND_BORDER[g.kind];
+                const showStatusBadge = g.kind !== "PART" || cancelled;
                 return (
                   <tr
                     key={it.id}
-                    className={`hover:bg-white/[0.02] transition-colors ${itemIndex > 0 ? "border-t border-[var(--oc-line)]" : ""}`}
+                    className="align-middle transition-colors hover:bg-[var(--oc-panel2)]/50"
                   >
                     <td
-                      className={`px-5 py-2.5 ${boxed ? `border-l ${groupBorder}` : ""} ${cancelled ? "opacity-50" : "text-[var(--oc-ink)]"}`}
+                      className={`pl-[22px] pr-2.5 py-3 border-b border-[var(--oc-line2)] ${cancelled ? "opacity-50" : ""}`}
                     >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span>{it.description}</span>
-                        {g.kind !== "PART" || cancelled ? (
+                      <div
+                        className={`font-medium text-[var(--oc-ink)] ${cancelled ? "line-through decoration-[var(--oc-muted3)]" : ""}`}
+                      >
+                        {it.description}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--oc-muted3)]">
+                        {/* Нарийн дэлгэцэд төрөл, тоо×үнэ нэрийн доор */}
+                        <KindTag kind={g.kind} className="sm:hidden" />
+                        <span className="sm:hidden font-plex-mono tabular-nums">
+                          {qtyText(it.quantity)} × {formatTugrik(it.unitPrice)}
+                        </span>
+                        {showStatusBadge ? (
                           <span
-                            className={`shrink-0 font-plex-mono text-[9px] px-1.5 py-0.5 rounded-full ${SERVICE_ITEM_STATUS_BADGE[status]}`}
+                            className={`shrink-0 font-plex-mono text-[10px] px-1.5 py-0.5 rounded-full ${SERVICE_ITEM_STATUS_BADGE[status]}`}
                           >
                             {SERVICE_ITEM_STATUS_LABEL[status]}
                           </span>
@@ -285,43 +295,44 @@ export function OrderItems({
                         {it.kind === "DIAGNOSTIC" && it.diagnosticReportId ? (
                           <Link
                             href={`/dashboard/diagnostics/reports/${it.diagnosticReportId}`}
-                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
+                            className="shrink-0 text-xs font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                           >
                             Тайлан үзэх →
                           </Link>
                         ) : needsReport && !cancelled && orderStarted && canEdit ? (
                           <Link
                             href={`/dashboard/orders/${orderId}/diagnostics/new?itemId=${it.id}`}
-                            className="shrink-0 text-[11px] font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
+                            className="shrink-0 text-xs font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)] transition-colors"
                           >
                             Бөглөх →
                           </Link>
                         ) : needsReport && !cancelled ? (
                           <span
                             title="Засварын хуудас эхлээгүй байна — эхлүүлсний дараа оношилгоо бөглөх боломжтой"
-                            className="shrink-0 text-[11px] font-medium text-[var(--oc-muted3)] cursor-not-allowed"
+                            className="shrink-0 text-xs text-[var(--oc-muted3)] cursor-not-allowed"
                           >
                             Эхлүүлсний дараа бөглөнө
                           </span>
                         ) : null}
                       </div>
                       {cancelled && it.cancelledAt ? (
-                        <div className="text-[11px] text-[var(--oc-muted3)] mt-0.5">
+                        <div className="text-xs text-[var(--oc-muted3)] mt-0.5">
                           Цуцалсан: {it.cancelledByName ?? "—"} ·{" "}
                           {fmtDateTime(it.cancelledAt)}
                         </div>
                       ) : null}
-                      {/* Нарийн дэлгэцэд тоо×үнэ нэрийн доор */}
-                      <span className="sm:hidden block font-plex-mono text-xs text-[var(--oc-muted3)] tabular-nums mt-0.5">
-                        {qtyText(it.quantity)} × {formatTugrik(it.unitPrice)}
-                      </span>
                     </td>
                     <td
-                      className="hidden sm:table-cell px-2 py-2.5 text-right font-plex-mono text-[var(--oc-muted2)] tabular-nums whitespace-nowrap"
+                      className={`hidden sm:table-cell px-2.5 py-3 border-b border-[var(--oc-line2)] ${cancelled ? "opacity-50" : ""}`}
+                    >
+                      <KindTag kind={g.kind} />
+                    </td>
+                    <td
+                      className="hidden sm:table-cell px-2.5 py-3 border-b border-[var(--oc-line2)] text-right font-plex-mono text-[var(--oc-ink)] tabular-nums whitespace-nowrap"
                     >
                       {qtyText(it.quantity)}
                     </td>
-                    <td className="hidden sm:table-cell px-2 py-2.5 text-right font-plex-mono text-[var(--oc-muted2)] tabular-nums whitespace-nowrap">
+                    <td className="hidden sm:table-cell px-2.5 py-3 border-b border-[var(--oc-line2)] text-right font-plex-mono text-[var(--oc-muted3)] tabular-nums whitespace-nowrap">
                       <PriceCell
                         itemId={it.id}
                         unitPrice={it.unitPrice}
@@ -329,13 +340,13 @@ export function OrderItems({
                       />
                     </td>
                     <td
-                      className={`px-5 py-2.5 text-right font-plex-mono font-semibold tabular-nums whitespace-nowrap ${cancelled ? "opacity-50" : "text-[var(--oc-ink)]"}`}
+                      className={`px-2.5 py-3 border-b border-[var(--oc-line2)] text-right font-plex-mono font-semibold tabular-nums whitespace-nowrap ${showActionColumn ? "" : "pr-[22px]"} ${cancelled ? "opacity-50" : "text-[var(--oc-ink)]"}`}
                     >
                       {formatTugrik(it.total)}
                     </td>
                     {showActionColumn ? (
-                      <td className="pr-3 py-2.5">
-                        <div className="flex items-center justify-start gap-1">
+                      <td className="pl-2.5 pr-[22px] py-3 border-b border-[var(--oc-line2)]">
+                        <div className="flex items-center justify-end gap-1">
                           {canChangeStatus &&
                             g.kind !== "PART" &&
                             canChangeServiceItemStatus(status) ? (
@@ -372,20 +383,24 @@ export function OrderItems({
                                 type="submit"
                                 aria-label={`"${it.description}" мөрийг цуцлах`}
                                 title="Цуцлах"
-                                className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-lg inline-flex items-center justify-center text-[var(--oc-muted3)] hover:text-red-400 hover:bg-red-500/10 light:hover:text-red-600 transition-colors"
+                                className="w-9 h-9 sm:w-8 sm:h-8 shrink-0 rounded-lg inline-flex items-center justify-center bg-transparent text-[var(--oc-muted3)] hover:text-red-400 hover:bg-red-500/10 light:hover:text-red-600 transition-colors"
                               >
                                 <svg
-                                  width="13"
-                                  height="13"
+                                  width="16"
+                                  height="16"
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="currentColor"
-                                  strokeWidth="2.5"
+                                  strokeWidth="2"
                                   strokeLinecap="round"
+                                  strokeLinejoin="round"
                                   aria-hidden="true"
                                 >
-                                  <path d="M18 6 6 18" />
-                                  <path d="m6 6 12 12" />
+                                  <path d="M3 6h18" />
+                                  <path d="M8 6V4h8v2" />
+                                  <path d="M19 6l-1 14H6L5 6" />
+                                  <path d="M10 11v6" />
+                                  <path d="M14 11v6" />
                                 </svg>
                               </button>
                             </ConfirmForm>
@@ -403,10 +418,10 @@ export function OrderItems({
 
       {/* Нийт дүн — бүлэг тус бүрийн дэд дүнг дээрх бүлгийн гарчигт аль
           хэдийн харуулсан тул энд давхардуулахгүй. */}
-      <div className="px-5 py-4 bg-[var(--oc-panel2)] border-t border-[var(--oc-line)]">
-        <div className="flex items-center justify-between">
+      <div className="px-[22px] py-3.5 bg-[var(--oc-panel2)]">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-semibold text-[var(--oc-ink)]">Нийт дүн</span>
-          <span className="font-plex-mono text-lg font-bold text-[var(--oc-ink)] tabular-nums">
+          <span className="font-plex-mono text-lg font-semibold text-[var(--oc-ink)] tabular-nums">
             {formatTugrik(grandTotal)}
           </span>
         </div>
@@ -555,30 +570,25 @@ function TabButton({
   onClick,
   label,
   count,
-  kind,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   count: number;
-  kind?: ItemKind;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${active
-        ? "bg-[var(--oc-accent-fill)] text-[var(--oc-on-accent)]"
-        : "text-[var(--oc-muted2)] hover:text-[var(--oc-ink2)] hover:bg-white/[0.05]"
+      className={`shrink-0 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${active
+        ? "border-[var(--oc-ink)] bg-[var(--oc-ink)] text-[var(--oc-panel)]"
+        : "border-[var(--oc-line)] text-[var(--oc-ink)] hover:bg-[var(--oc-panel2)]"
         }`}
     >
-      {kind && !active ? (
-        <span className={`w-1.5 h-1.5 rounded-full ${ITEM_KIND_DOT[kind]}`} />
-      ) : null}
       {label}
       <span
-        className={`font-plex-mono tabular-nums text-xs ${active ? "text-[var(--oc-on-accent)]/70" : "text-[var(--oc-muted3)]"}`}
+        className={`font-plex-mono tabular-nums text-xs ${active ? "opacity-70" : "text-[var(--oc-muted3)]"}`}
       >
         {count}
       </span>
@@ -586,19 +596,21 @@ function TabButton({
   );
 }
 
-// Tab дээрх жижиг өнгөт цэг (badge-ийн өнгийг ойролцоо тусгана).
-const ITEM_KIND_DOT: Record<ItemKind, string> = {
-  LABOR: "bg-blue-400",
-  DIAGNOSTIC: "bg-violet-400",
-  PART: "bg-amber-400",
-  FEE: "bg-zinc-400",
+// Мөрийн төрлийн жижиг шошго: ажил — саарал, сэлбэг — улаавтар,
+// оношилгоо — мэдээллийн (sky) өнгө, хураамж — зөвхөн хүрээтэй.
+const KIND_TAG_CLASS: Record<ItemKind, string> = {
+  LABOR: "bg-[var(--oc-panel2)] text-[var(--oc-ink)]",
+  DIAGNOSTIC: "bg-sky-500/10 text-sky-400 light:text-sky-700",
+  PART: "bg-[var(--oc-accent)]/10 text-[var(--oc-accent-text)]",
+  FEE: "border border-[var(--oc-line)] text-[var(--oc-muted3)]",
 };
 
-// Бүлэг тус бүрийг бүтнээр нь хүрээлэх өнгө (badge-ийн өнгөтэй адил) —
-// "Бүгд" tab дээр ажил/оношилгоо/сэлбэг/хураамжийг тод хайрцаглаж ялгана.
-const ITEM_KIND_BORDER: Record<ItemKind, string> = {
-  LABOR: "border-blue-500/40",
-  DIAGNOSTIC: "border-violet-500/40",
-  PART: "border-amber-500/40",
-  FEE: "border-zinc-500/40",
-};
+function KindTag({ kind, className = "" }: { kind: ItemKind; className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[6px] px-2 py-[3px] text-[11px] font-medium leading-none ${KIND_TAG_CLASS[kind]} ${className}`}
+    >
+      {ITEM_KIND_LABEL[kind]}
+    </span>
+  );
+}

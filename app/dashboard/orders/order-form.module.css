@@ -1,0 +1,57 @@
+/* Шинэ засварын хуудасны (order-form.tsx, create горим) талбарын scoped override.
+   `.auth-input` (globals.css) нь layer-гүй тул Tailwind utility-г дардаг — хуваалцсан
+   `Select`/`DatePicker` компонент className авдаггүй тул энд CSS module-оор
+   (layer-гүй, specificity өндөр) зөвхөн эдгээр wrapper доторх хэлбэрийг өөрчилнө. */
+
+/* «Улсын дугаар» — томруулсан, тодотгосон сонгогч. */
+.plate {
+  position: relative;
+}
+.plate :global(.auth-input) {
+  height: 52px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 2.75rem;
+  border: 2px solid var(--oc-ink);
+  border-radius: 12px;
+  background: var(--oc-panel);
+  font-family: var(--font-plex-mono), "TugrikGlyph", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.plate.plate :global(.auth-input):focus {
+  border-color: var(--oc-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--oc-ink) 14%, transparent);
+}
+.plate.plate :global(.auth-input[aria-invalid="true"]) {
+  border-color: rgba(239, 68, 68, 0.6);
+}
+.plateIcon {
+  position: absolute;
+  left: 0.875rem;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--oc-muted3);
+  display: inline-flex;
+}
+
+/* Салбар — хөнгөн, намхан сонгогч. */
+.quiet :global(.auth-input) {
+  height: 2.25rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13px;
+}
+
+/* DatePicker-ийн trigger-ийг chip мөрөнд 34px pill болгоно. */
+.dateChip > button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+}

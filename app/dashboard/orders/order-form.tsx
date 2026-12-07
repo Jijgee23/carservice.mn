@@ -1,6 +1,15 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   type OrderActionState,
   createOrderAction,
@@ -17,10 +26,22 @@ import { Btn, BtnLink } from "@/app/_components/landing-ops-ui";
 import { Select } from "@/app/_components/select";
 import { SchedulePreviewGrid } from "@/app/_components/schedule-preview-grid";
 import { customerDisplay, customerPickerHint } from "@/lib/customers";
+import { formatPhone } from "@/lib/phone";
 import { isStandardPlate, normalizePlate, plateLabel } from "@/lib/vehicle-plate";
 import { registerCustomerFromSearchAction, registerVehicleFromPlateAction } from "@/app/_actions/orders";
 import { DurationHmInput } from "@/app/dashboard/services/duration-input";
 import type { CreatedCustomer } from "@/app/dashboard/customers/create-customer-modal";
+import {
+  BuildingIcon,
+  CarIcon,
+  ChoiceChip,
+  InfoCard,
+  NewFieldLabel,
+  NewFieldNote,
+  PersonIcon,
+  TechCard,
+} from "./order-form-parts";
+import styles from "./order-form.module.css";
 
 import {
   INTERNAL_BLOCKED_BY_PAYMENTS_HINT,
@@ -107,6 +128,26 @@ function toLocalDatetimeInput(d: Date | null): string {
   if (!d) return "";
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 16);
+}
+
+// Шинэ хуудасны «Ойролцоо хугацаа» chip-үүд (минут). «Бүтэн өдөр» = 8 цаг.
+const DURATION_PRESETS: Array<{ minutes: number; label: string }> = [
+  { minutes: 30, label: "30 мин" },
+  { minutes: 60, label: "1 цаг" },
+  { minutes: 120, label: "2 цаг" },
+  { minutes: 480, label: "Бүтэн өдөр" },
+];
+// Мастерын карт ийм тооноос олон бол хайлттай Select-ээр сонгуулна.
+const MAX_TECH_CARDS = 6;
+
+const noopSubscribe = () => () => {};
+/** Hydration-д аюулгүй "mount болсон эсэх" — server/hydration дээр false, дараа нь true. */
+function useMounted(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+function initialsOf(t: { firstName: string; lastName: string }): string {
+  return `${t.lastName.trim().charAt(0)}${t.firstName.trim().charAt(0)}`.toUpperCase() || "?";
 }
 
 export function OrderForm({
@@ -262,6 +303,14 @@ export function OrderForm({
   // Хүлээн авах зураг staging хийгдэж байх үед илгээхийг түр хориглоно.
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [durationValues, setDurationValues] = useState({ hours: "", minutes: "" });
+  // Шинэ хуудасны chip-үүд: DatePicker uncontrolled тул chip дарахад шинэ `key` +
+  // `defaultValue`-аар дахин mount хийж ижил hidden `scheduledAt` утгыг тавина.
+  const [scheduleSeed, setScheduleSeed] = useState<{ value: string; n: number } | null>(null);
+  // «Одоо» chip сонгогдсон эсэх — анхдагчаар (шинэ, цаггүй) mount-ын үед "одоо" тавигддаг.
+  const [nowPicked, setNowPicked] = useState(() => !isEdit && !initial?.scheduledAt);
+  const [durationCustom, setDurationCustom] = useState(false);
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+  const mounted = useMounted();
   useEffect(() => {
     if (!isEdit && !initial?.scheduledAt) {
       const now = new Date();
@@ -599,25 +648,55 @@ export function OrderForm({
       </div>
     ) : null;
 
+  const branchSelect = (
+    <Select
+      id="branchId"
+      name="branchId"
+      required
+      value={branchId}
+      onChange={onBranchChange}
+      error={fe.branchId}
+      options={branches.map((b) => ({ value: b.id, label: b.name }))}
+      disabled={branches.length <= 1}
+    />
+  );
+  const branchHidden = <input type="hidden" name="branchId" value={branchId} />;
   const branchField = hideBranches ? (
-    <input type="hidden" name="branchId" value={branchId} />
+    branchHidden
   ) : (
     <Field label="Салбар" required htmlFor="branchId" error={fe.branchId} className={fieldMw}>
-      <Select
-        id="branchId"
-        name="branchId"
-        required
-        value={branchId}
-        onChange={onBranchChange}
-        error={fe.branchId}
-        options={branches.map((b) => ({ value: b.id, label: b.name }))}
-        disabled={branches.length <= 1}
-      />
+      {branchSelect}
     </Field>
   );
 
-  const assigneeField = soleTechnician ? (
+  function pickAssignee(v: string) {
+    setAssignedToId(v);
+    if (v) clearFieldError("assignedToId");
+  }
+  const assigneeSelect = (
+    <Select
+      id="assignedToId"
+      name="assignedToId"
+      required={requireAssignee}
+      value={assignedToId}
+      onChange={pickAssignee}
+      error={fe.assignedToId}
+      clearable
+      clearLabel="Мастерыг цэвэрлэх"
+      searchable
+      searchPlaceholder="Нэрээр хайх…"
+      options={filteredTechnicians.map((t) => ({
+        value: t.id,
+        label: `${t.lastName} ${t.firstName}`,
+      }))}
+    />
+  );
+  const soleAssigneeHidden = soleTechnician ? (
     <input type="hidden" name="assignedToId" value={soleTechnician.id} />
+  ) : null;
+
+  const assigneeField = soleTechnician ? (
+    soleAssigneeHidden
   ) : (
     <Field
       label="Хариуцах мастер"
@@ -628,26 +707,69 @@ export function OrderForm({
       error={fe.assignedToId}
       className={fieldMw}
     >
-      <Select
-        id="assignedToId"
-        name="assignedToId"
-        required={requireAssignee}
-        value={assignedToId}
-        onChange={(v) => {
-          setAssignedToId(v);
-          if (v) clearFieldError("assignedToId");
-        }}
-        error={fe.assignedToId}
-        clearable
-        clearLabel="Мастерыг цэвэрлэх"
-        searchable
-        searchPlaceholder="Нэрээр хайх…"
-        options={filteredTechnicians.map((t) => ({
-          value: t.id,
-          label: `${t.lastName} ${t.firstName}`,
-        }))}
-      />
+      {assigneeSelect}
     </Field>
+  );
+
+  const vehicleHint =
+    vehicleRegistering
+      ? "Машин бүртгэж байна…"
+      : selectedVehicle && !selectedVehicle.customerId
+        ? "Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно"
+        : selectedVehicleIsOrg
+          ? "Эзэмшигч: байгууллага"
+          : !customerId
+            ? "Дугаар, марк, эзэмшигчээр хайна. Сонгоход эзэмшигч автоматаар бичигдэнэ"
+            : filteredVehicles.length === 0
+              ? "Машин бүртгэгдээгүй — дугаараа бичиж бүртгэнэ"
+              : undefined;
+
+  // Create болон засах горимд ижил Select (id/name/creatable хэвээр).
+  const vehicleSelect = (
+    <Select
+      id="vehicleId"
+      name="vehicleId"
+      required
+      value={vehicleId}
+      onChange={(v) => {
+        setVehicleRegisterError(null);
+        onVehicleChange(v);
+      }}
+      error={vehicleRegisterError ?? fe.vehicleId}
+      clearable
+      clearLabel="Машиныг цэвэрлэх"
+      wrapSelected
+      searchable
+      searchPlaceholder="Дугаар, марк, эзэмшигчээр хайх…"
+      // Шинэ хуудсанд улсын дугаарын томруулсан талбар; засах горимд анхдагч.
+      placeholder={isEdit ? undefined : "Улсын дугаар"}
+      disabled={vehicleRegistering}
+      creatable={{
+        getLabel: vehicleCreateRow,
+        onCreate: (q) => void registerVehicle(normalizePlate(q)),
+      }}
+      options={filteredVehicles.map((v) => {
+        const owner = v.customerId ? customerById.get(v.customerId) : null;
+        const base =
+          !customerId && owner
+            ? `${v.make} ${v.model} · ${customerDisplay(owner).primary}`
+            : `${v.make} ${v.model}`;
+        const org = vehicleIsOrg(v) ? `${base} · Байгууллага` : base;
+        const hint = !v.customerId
+          ? `${org} · Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно`
+          : v.isAccountVehicle
+            ? `${org} · Хэрэглэгчийн бүртгэлээс — энэ хуудастай холбоно`
+            : v.isPostpaid
+              ? `${org} · Дараа төлбөрт`
+              : org;
+        return {
+          value: v.id,
+          // Дугааргүй машиныг VIN-ээр нь ялгаж харуулна/хайна.
+          label: plateLabel(v.plate, v.vin),
+          hint,
+        };
+      })}
+    />
   );
 
   const vehicleField = (
@@ -656,69 +778,51 @@ export function OrderForm({
       tour="new-order-vehicle"
       required
       htmlFor="vehicleId"
-      hint={
-        vehicleRegistering
-          ? "Машин бүртгэж байна…"
-          : selectedVehicle && !selectedVehicle.customerId
-            ? "Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно"
-            : selectedVehicleIsOrg
-              ? "Эзэмшигч: байгууллага"
-              : !customerId
-                ? "Дугаар, марк, эзэмшигчээр хайна. Сонгоход эзэмшигч автоматаар бичигдэнэ"
-                : filteredVehicles.length === 0
-                  ? "Машин бүртгэгдээгүй — дугаараа бичиж бүртгэнэ"
-                  : undefined
-      }
+      hint={vehicleHint}
       error={vehicleRegisterError ?? fe.vehicleId}
       className={fieldMw}
     >
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
-          <Select
-            id="vehicleId"
-            name="vehicleId"
-            required
-            value={vehicleId}
-            onChange={(v) => {
-              setVehicleRegisterError(null);
-              onVehicleChange(v);
-            }}
-            error={vehicleRegisterError ?? fe.vehicleId}
-            clearable
-            clearLabel="Машиныг цэвэрлэх"
-            wrapSelected
-            searchable
-            searchPlaceholder="Дугаар, марк, эзэмшигчээр хайх…"
-            disabled={vehicleRegistering}
-            creatable={{
-              getLabel: vehicleCreateRow,
-              onCreate: (q) => void registerVehicle(normalizePlate(q)),
-            }}
-            options={filteredVehicles.map((v) => {
-              const owner = v.customerId ? customerById.get(v.customerId) : null;
-              const base =
-                !customerId && owner
-                  ? `${v.make} ${v.model} · ${customerDisplay(owner).primary}`
-                  : `${v.make} ${v.model}`;
-              const org = vehicleIsOrg(v) ? `${base} · Байгууллага` : base;
-              const hint = !v.customerId
-                ? `${org} · Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно`
-                : v.isAccountVehicle
-                  ? `${org} · Хэрэглэгчийн бүртгэлээс — энэ хуудастай холбоно`
-                  : v.isPostpaid
-                    ? `${org} · Дараа төлбөрт`
-                    : org;
-              return {
-                value: v.id,
-                // Дугааргүй машиныг VIN-ээр нь ялгаж харуулна/хайна.
-                label: plateLabel(v.plate, v.vin),
-                hint,
-              };
-            })}
-          />
+          {vehicleSelect}
         </div>
       </div>
     </Field>
+  );
+
+  const customerSelect = (
+    <Select
+      id="customerId"
+      name="customerId"
+      required
+      value={customerId}
+      onChange={(v) => {
+        setCustomerRegisterError(null);
+        onCustomerChange(v);
+        // Шинэ хуудас: сонгосны дараа «Солих» картаа буцаан харуулна.
+        if (v) setCustomerPickerOpen(false);
+      }}
+      error={customerRegisterError ?? fe.customerId}
+      disabled={customerRegistering}
+      creatable={{
+        getLabel: customerCreateRow,
+        onCreate: (q) => void registerCustomer(q),
+      }}
+      clearable
+      clearLabel="Үйлчлүүлэгчийг цэвэрлэх"
+      wrapSelected
+      searchable
+      searchPlaceholder="Нэр, утас, регистрээр хайх…"
+      placeholder={customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —"}
+      options={customers.map((c) => {
+        const d = customerDisplay(c);
+        return {
+          value: c.id,
+          label: d.primary,
+          hint: customerPickerHint(c, d.isOrganization ? d.secondary : null),
+        };
+      })}
+    />
   );
 
   const customerField = (
@@ -731,36 +835,7 @@ export function OrderForm({
       error={customerRegisterError ?? fe.customerId}
       className={fieldMw}
     >
-      <Select
-        id="customerId"
-        name="customerId"
-        required
-        value={customerId}
-        onChange={(v) => {
-          setCustomerRegisterError(null);
-          onCustomerChange(v);
-        }}
-        error={customerRegisterError ?? fe.customerId}
-        disabled={customerRegistering}
-        creatable={{
-          getLabel: customerCreateRow,
-          onCreate: (q) => void registerCustomer(q),
-        }}
-        clearable
-        clearLabel="Үйлчлүүлэгчийг цэвэрлэх"
-        wrapSelected
-        searchable
-        searchPlaceholder="Нэр, утас, регистрээр хайх…"
-        placeholder={customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —"}
-        options={customers.map((c) => {
-          const d = customerDisplay(c);
-          return {
-            value: c.id,
-            label: d.primary,
-            hint: customerPickerHint(c, d.isOrganization ? d.secondary : null),
-          };
-        })}
-      />
+      {customerSelect}
     </Field>
   );
 
@@ -808,6 +883,26 @@ export function OrderForm({
     </div>
   ) : null;
 
+  // Нэг л DatePicker (нэг hidden `scheduledAt`). Шинэ хуудасны chip дарахад
+  // `scheduleSeed` шинэчлэгдэж, шинэ key + defaultValue-аар дахин mount болно —
+  // илгээгдэх утга нь яг DatePicker-ээс гараар сонгосонтой ижил хэлбэр (YYYY-MM-DDTHH:mm).
+  const scheduledPicker = (className?: string) => (
+    <DatePicker
+      key={scheduleSeed ? `chip-${scheduleSeed.n}` : autoScheduledAt ? "seeded" : "empty"}
+      id="scheduledAt"
+      name="scheduledAt"
+      withTime
+      min={todayStr()}
+      defaultValue={scheduleSeed ? scheduleSeed.value : toLocalDatetimeInput(autoScheduledAt)}
+      onChange={(v) => {
+        setScheduledAtLocal(v);
+        setNowPicked(false);
+      }}
+      error={Boolean(fe.scheduledAt)}
+      className={className}
+    />
+  );
+
   const scheduledField = (
     <Field
       label="Товлосон огноо"
@@ -817,21 +912,22 @@ export function OrderForm({
       error={fe.scheduledAt}
       className={fieldMw}
     >
-      <DatePicker
-        key={autoScheduledAt ? "seeded" : "empty"}
-        id="scheduledAt"
-        name="scheduledAt"
-        withTime
-        min={todayStr()}
-        defaultValue={toLocalDatetimeInput(autoScheduledAt)}
-        onChange={(v) => setScheduledAtLocal(v)}
-        error={Boolean(fe.scheduledAt)}
-      />
+      {scheduledPicker()}
     </Field>
   );
 
   // Цаг захиалгаас үүссэн бол хугацааны тооцоолол автоматаар удамшина — энд зөвхөн
   // шууд ирсэн (walk-in) захиалгад ойролцоо хугацааг гараар оруулна (immutable анхны тооцоолол).
+  const durationInput = (
+    <DurationHmInput
+      id="durationHours"
+      defaultMinutes={null}
+      values={durationValues}
+      onValuesChange={setDurationValues}
+      invalid={Boolean(fe.durationMinutes)}
+      onChange={setDurationMinutes}
+    />
+  );
   const durationField =
     !isEdit && !appointmentId && !simplified ? (
       <Field
@@ -841,14 +937,7 @@ export function OrderForm({
         error={fe.durationMinutes}
         className={fieldMw}
       >
-        <DurationHmInput
-          id="durationHours"
-          defaultMinutes={null}
-          values={durationValues}
-          onValuesChange={setDurationValues}
-          invalid={Boolean(fe.durationMinutes)}
-          onChange={setDurationMinutes}
-        />
+        {durationInput}
       </Field>
     ) : null;
 
@@ -960,6 +1049,292 @@ export function OrderForm({
     return `${day} ${hm(start)}${end ? `–${hm(end)}` : ""}`;
   })();
 
+  // ---- Шинэ хуудасны талбарууд (засах горимд ашиглагдахгүй) ----
+
+  // 1. «Улсын дугаар» — томруулсан сонгогч (доторх нь ижил vehicle Select).
+  const vehicleError = vehicleRegisterError ?? fe.vehicleId;
+  const newVehicleField = (
+    <div data-tour="new-order-vehicle" className="flex flex-col gap-1.5">
+      <NewFieldLabel htmlFor="vehicleId" label="Улсын дугаар" required aside="Бичихэд л хайна" />
+      <div className={styles.plate}>
+        <span className={styles.plateIcon}>
+          <CarIcon />
+        </span>
+        {vehicleSelect}
+      </div>
+      <NewFieldNote error={vehicleError} hint={vehicleHint} />
+    </div>
+  );
+
+  const vehicleSub = selectedVehicle
+    ? [
+        !selectedVehicle.customerId ? "Эзэмшигчгүй" : selectedVehicleIsOrg ? "Байгууллагын машин" : null,
+        selectedVehicle.isAccountVehicle ? "Хэрэглэгчийн бүртгэлээс" : null,
+        selectedVehicle.isPostpaid ? "Дараа төлбөрт" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const vehicleCard = selectedVehicle ? (
+    <div className="flex min-w-0 flex-[1_1_260px] flex-col">
+      <InfoCard>
+        <span className="shrink-0 rounded-[7px] bg-[var(--oc-ink)] px-2.5 py-1.5 font-plex-mono text-[13px] font-semibold tracking-[0.06em] text-[var(--oc-panel)]">
+          {plateLabel(selectedVehicle.plate, selectedVehicle.vin)}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <b className="truncate text-sm font-semibold text-[var(--oc-ink)]">
+            {`${selectedVehicle.make} ${selectedVehicle.model}`.trim() || "—"}
+          </b>
+          {vehicleSub ? <span className="truncate text-xs text-[var(--oc-muted3)]">{vehicleSub}</span> : null}
+        </span>
+      </InfoCard>
+    </div>
+  ) : null;
+
+  // Үйлчлүүлэгч: сонгосон бол карт + «Солих» (Select-ийг нээнэ), эс бөгөөс Select.
+  // Карт харагдах үед Select mount-гүй тул `customerId`-г hidden input-аар илгээнэ.
+  const customerError = customerRegisterError ?? fe.customerId;
+  const customerNote = customerRegistering ? "Үйлчлүүлэгч бүртгэж байна…" : customerHint;
+  const showCustomerCard = Boolean(selectedCustomer) && !customerPickerOpen;
+  const customerBlock = (() => {
+    if (showCustomerCard && selectedCustomer) {
+      const d = customerDisplay(selectedCustomer);
+      const phone = selectedCustomer.phone ? formatPhone(selectedCustomer.phone) : null;
+      const sub = [
+        d.isOrganization ? "Байгууллага" : null,
+        d.secondary && d.secondary !== phone ? d.secondary : null,
+        phone && phone !== d.primary ? phone : null,
+        selectedVehicle?.customerId === customerId ? "машины эзэмшигч" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return (
+        <div data-tour="new-order-customer" className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+          <input type="hidden" name="customerId" value={customerId} />
+          <InfoCard>
+            <span
+              aria-hidden="true"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)]"
+            >
+              {d.isOrganization ? <BuildingIcon /> : <PersonIcon />}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <b className="truncate text-sm font-semibold text-[var(--oc-ink)]">{d.primary}</b>
+              {sub ? <span className="truncate text-xs text-[var(--oc-muted3)]">{sub}</span> : null}
+            </span>
+            <button
+              type="button"
+              aria-label="Үйлчлүүлэгч солих"
+              onClick={() => {
+                setCustomerPickerOpen(true);
+                requestAnimationFrame(() => document.getElementById("customerId")?.focus());
+              }}
+              className="shrink-0 rounded-md px-1.5 py-1 text-[13px] font-semibold text-[var(--oc-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)]"
+            >
+              Солих
+            </button>
+          </InfoCard>
+          <NewFieldNote error={customerError} />
+        </div>
+      );
+    }
+    return (
+      <div data-tour="new-order-customer" className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+        <NewFieldLabel
+          htmlFor="customerId"
+          label="Үйлчлүүлэгч"
+          required
+          aside={
+            selectedCustomer ? (
+              <button
+                type="button"
+                onClick={() => setCustomerPickerOpen(false)}
+                className="font-semibold text-[var(--oc-accent-text)] hover:underline"
+              >
+                Болих
+              </button>
+            ) : (
+              "Утсаар шинээр бүртгэж болно"
+            )
+          }
+        />
+        {customerSelect}
+        <NewFieldNote error={customerError} hint={customerNote} />
+      </div>
+    );
+  })();
+
+  // 2. Салбар — хөнгөн (толгойд нэр нь харагдана).
+  const newBranchField = hideBranches ? (
+    branchHidden
+  ) : (
+    <div className="flex flex-col gap-1.5 sm:max-w-xs">
+      <NewFieldLabel htmlFor="branchId" label="Салбар" required />
+      <div className={styles.quiet}>{branchSelect}</div>
+      <NewFieldNote error={fe.branchId} />
+    </div>
+  );
+
+  // Хариуцах мастер — цөөн бол карт (hidden `assignedToId`), олон бол хайлттай Select.
+  const techStatus = (t: Tech): string | null => {
+    if (hideBranches) return null;
+    if (!t.branchId) return "Бүх салбар";
+    if (branchId && t.branchId === branchId) return null;
+    const home = branches.find((b) => b.id === t.branchId)?.name;
+    if (!home) return null;
+    return branchId ? `${home} салбараас` : home;
+  };
+  function onTechGroupKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"];
+    if (!keys.includes(e.key)) return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    items[(idx + step + items.length) % items.length]?.focus();
+  }
+  const useTechCards = filteredTechnicians.length > 0 && filteredTechnicians.length <= MAX_TECH_CARDS;
+  const newAssigneeField = soleTechnician ? (
+    soleAssigneeHidden
+  ) : (
+    <div data-tour="new-order-assignee" className="flex flex-col gap-1.5">
+      {useTechCards ? (
+        <>
+          <NewFieldLabel id="assignedToId-label" label="Хариуцах мастер" required={requireAssignee} />
+          <input type="hidden" name="assignedToId" value={assignedToId} />
+          <div
+            id="assignedToId"
+            role="radiogroup"
+            aria-labelledby="assignedToId-label"
+            aria-required={requireAssignee || undefined}
+            aria-invalid={fe.assignedToId ? true : undefined}
+            onKeyDown={onTechGroupKeyDown}
+            className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]"
+          >
+            {filteredTechnicians.map((t) => (
+              <TechCard
+                key={t.id}
+                name={`${t.lastName} ${t.firstName}`}
+                initials={initialsOf(t)}
+                status={techStatus(t)}
+                selected={assignedToId === t.id}
+                onClick={() => pickAssignee(assignedToId === t.id ? "" : t.id)}
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <NewFieldLabel htmlFor="assignedToId" label="Хариуцах мастер" required={requireAssignee} />
+          {assigneeSelect}
+        </>
+      )}
+      <NewFieldNote error={fe.assignedToId} hint={assigneeHint} />
+    </div>
+  );
+
+  // Хүлээн авах цаг — chip-үүд нь ижил DatePicker-ийн утгыг (scheduledAt) тавина.
+  // "Одоо"-оос хамаарах утга/шошгыг зөвхөн mount-ын дараа тооцно (hydration).
+  const nowDate = mounted ? new Date() : null;
+  const todayKey = nowDate ? toLocalDatetimeInput(nowDate).slice(0, 10) : "";
+  const today14Value = nowDate && nowDate.getHours() < 14 ? `${todayKey}T14:00` : null;
+  const tomorrowValue = nowDate
+    ? `${toLocalDatetimeInput(new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() + 1)).slice(0, 10)}T09:00`
+    : null;
+  function pickSchedule(value: string, isNow = false) {
+    setScheduleSeed((prev) => ({ value, n: (prev?.n ?? 0) + 1 }));
+    setScheduledAtLocal(value);
+    setNowPicked(isNow);
+  }
+  const scheduledValid = Boolean(scheduledAtLocal) && Number.isFinite(new Date(scheduledAtLocal).getTime());
+  const newScheduledField = (
+    <div data-tour="new-order-schedule" className="flex flex-col gap-1.5">
+      <NewFieldLabel htmlFor="scheduledAt" label="Хүлээн авах цаг" aside="заавал биш" />
+      <div role="group" aria-label="Цагийн түргэн сонголт" className="flex flex-wrap items-center gap-2">
+        <ChoiceChip
+          selected={nowPicked && Boolean(scheduledAtLocal)}
+          onClick={() => pickSchedule(toLocalDatetimeInput(new Date()), true)}
+        >
+          Одоо
+        </ChoiceChip>
+        {today14Value ? (
+          <ChoiceChip selected={!nowPicked && scheduledAtLocal === today14Value} onClick={() => pickSchedule(today14Value)}>
+            Өнөөдөр 14:00
+          </ChoiceChip>
+        ) : null}
+        <ChoiceChip
+          selected={!nowPicked && tomorrowValue !== null && scheduledAtLocal === tomorrowValue}
+          onClick={() => {
+            if (tomorrowValue) pickSchedule(tomorrowValue);
+          }}
+        >
+          Маргааш 09:00
+        </ChoiceChip>
+        {scheduledPicker(styles.dateChip)}
+      </div>
+      <NewFieldNote
+        error={fe.scheduledAt}
+        mono
+        hint={
+          scheduledValid
+            ? `${scheduledAtLocal.slice(0, 10).replaceAll("-", ".")} · ${scheduledAtLocal.slice(11, 16)}`
+            : "Цаг товлоогүй"
+        }
+      />
+    </div>
+  );
+
+  // Ойролцоо хугацаа — chip нь DurationHmInput-ийн controlled утгыг (durationHours/
+  // durationMinutes) тавина; «Өөр…» нь ижил input-ийг ил гаргана (нуусан үед ч илгээгдэнэ).
+  const presetMinutes = durationCustom
+    ? null
+    : (DURATION_PRESETS.find((p) => p.minutes === durationMinutes)?.minutes ?? null);
+  const hasDurationValue = Boolean(durationValues.hours.trim() || durationValues.minutes.trim());
+  const showDurationInputs =
+    durationCustom || Boolean(fe.durationMinutes) || (hasDurationValue && presetMinutes === null);
+  function pickDuration(minutes: number) {
+    if (presetMinutes === minutes) {
+      setDurationValues({ hours: "", minutes: "" });
+      setDurationMinutes(null);
+      return;
+    }
+    setDurationValues({ hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) });
+    setDurationMinutes(minutes);
+    setDurationCustom(false);
+  }
+  const endLabel = (() => {
+    if (!scheduledValid || !durationMinutes || durationMinutes <= 0) return null;
+    const start = new Date(scheduledAtLocal);
+    const end = new Date(start.getTime() + durationMinutes * 60000);
+    const endLocal = toLocalDatetimeInput(end);
+    const sameDay = endLocal.slice(0, 10) === scheduledAtLocal.slice(0, 10);
+    return `Дуусах: ${sameDay ? "" : `${endLocal.slice(0, 10).replaceAll("-", ".")} `}${endLocal.slice(11, 16)}`;
+  })();
+  const newDurationField = durationField ? (
+    <div className="flex flex-col gap-1.5">
+      <NewFieldLabel id="duration-label" label="Ойролцоо хугацаа" aside="заавал биш" />
+      <div role="group" aria-labelledby="duration-label" className="flex flex-wrap items-center gap-2">
+        {DURATION_PRESETS.map((p) => (
+          <ChoiceChip key={p.minutes} selected={presetMinutes === p.minutes} onClick={() => pickDuration(p.minutes)}>
+            {p.label}
+          </ChoiceChip>
+        ))}
+        <ChoiceChip
+          selected={showDurationInputs}
+          onClick={() => {
+            setDurationCustom(true);
+            requestAnimationFrame(() => document.getElementById("durationHours")?.focus());
+          }}
+        >
+          Өөр…
+        </ChoiceChip>
+      </div>
+      <div className={showDurationInputs ? "" : "hidden"}>{durationInput}</div>
+      <NewFieldNote error={fe.durationMinutes} mono hint={endLabel} />
+    </div>
+  ) : null;
+
   return (
     <form
       id={ORDER_FORM_ID}
@@ -974,10 +1349,11 @@ export function OrderForm({
 
         <section className={NEW_CARD}>
           <SectionHead n={1} title="Машин, үйлчлүүлэгч" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {vehicleField}
-            {customerField}
-            {vehicleDetailsBox}
+          {newVehicleField}
+          {vehicleDetailsBox}
+          <div className="flex flex-wrap items-start gap-3">
+            {vehicleCard}
+            {customerBlock}
           </div>
         </section>
 
@@ -987,15 +1363,11 @@ export function OrderForm({
             title="Мастер ба цаг"
             aside={hideBranches || !selectedBranch ? null : selectedBranch.name}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {branchField}
-            {assigneeField}
-          </div>
+          {newBranchField}
+          {newAssigneeField}
           {schedulePreview}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {scheduledField}
-            {durationField}
-          </div>
+          {newScheduledField}
+          {newDurationField}
         </section>
 
         <section className={NEW_CARD}>

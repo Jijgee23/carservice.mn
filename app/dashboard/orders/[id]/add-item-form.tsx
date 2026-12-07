@@ -7,7 +7,6 @@ import {
   addOrderItemAction,
 } from "@/app/_actions/orders";
 import { FormError } from "@/app/_components/auth-shell";
-import { Btn, TabButton } from "@/app/_components/landing-ops-ui";
 import { Select } from "@/app/_components/select";
 import { formatPriceInput, formatTugrik, liveFormatPriceInput } from "@/lib/orders";
 import type { ServiceKind } from "@/lib/services";
@@ -316,6 +315,26 @@ function FormContent({
     </>
   );
 
+  // Дизайны «хайлтын» том талбар (46px, 2px ink хүрээ, зүүн талд томруулдаг
+  // шилний icon). `Select` className авдаггүй бөгөөд `.auth-input` нь
+  // layer-гүй тул descendant + important override-оор хэмжээг тохируулна.
+  const primaryError = Boolean(
+    fe.serviceId || fe.description || fe.diagnosticTemplateId,
+  );
+  const primaryIsSelect =
+    tab === "diagnostic" || ((tab === "labor" || tab === "part") && !catalogPick);
+  const primaryFieldClass = [
+    "relative min-w-0 flex-[1_1_320px]",
+    "[&_.auth-input]:!h-[46px] [&_.auth-input]:!py-0 [&_.auth-input]:!rounded-[10px] [&_.auth-input]:!border-2 [&_.auth-input]:!text-[15px]",
+    primaryError
+      ? "[&_.auth-input]:!border-red-500/60"
+      : "[&_.auth-input]:!border-[var(--oc-ink)]",
+    primaryIsSelect ? "[&_.auth-input]:!pl-10" : "",
+  ].join(" ");
+  // Хоёр дахь мөрийн (ангилал/төрөл, тоо, үнэ) талбарууд — товчтой ижил 40px.
+  const secondaryRowClass =
+    "[&_.auth-input]:!h-10 [&_.auth-input]:!py-0 [&_.auth-input]:!rounded-[10px]";
+
   return (
     <form action={formAction} className="flex flex-col gap-3" noValidate>
       <FormError
@@ -323,20 +342,6 @@ function FormContent({
           !dismissed && state?.message && !state.ok ? state.message : undefined
         }
       />
-
-      {/* Табууд */}
-      <div className="flex flex-wrap items-center gap-1 self-start">
-        {TABS.map((t) => (
-          <TabButton
-            key={t}
-            active={tab === t}
-            onClick={() => switchTab(t)}
-            disabled={!tabEnabled[t]}
-          >
-            {TAB_LABEL[t]}
-          </TabButton>
-        ))}
-      </div>
 
       {/* Always-present hidden fields for the server action */}
       <input type="hidden" name="serviceId" value={catalogPick ? "" : serviceId} />
@@ -350,152 +355,124 @@ function FormContent({
         <input type="hidden" name="description" value={description} />
       ) : null}
 
-      {searchableTab && catalogQuery !== null ? (
-        <CatalogSearchPanel
-          type={catalogType}
-          initialQuery={catalogQuery}
-          onPick={(hit) => pickCatalog(hit, catalogType)}
-          onClose={() => setCatalogQuery(null)}
-        />
-      ) : null}
+      <div className="flex flex-wrap items-start gap-2.5">
+        {/* Үндсэн талбар: сонгосон төрлийн жагсаалтаас хайх / нэр оруулах */}
+        <div className={primaryFieldClass}>
+          {primaryIsSelect ? (
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-[23px] z-[2] -translate-y-1/2 text-[var(--oc-muted3)]"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-12">
-        {searchableTab && catalogPick ? (
-          <div className="sm:col-span-7">
-            <div className="relative">
-              <input
-                name="description"
-                type="text"
-                required
-                maxLength={200}
-                value={description}
-                onChange={(e) => {
-                  setDismissed(true);
-                  setDescription(e.target.value);
-                }}
-                placeholder="Нэр"
-                aria-label="Нэр"
-                className={`auth-input pr-24 ${fe.description || fe.serviceId ? "border-red-500/50" : ""}`}
-              />
-              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded bg-[var(--oc-accent)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--oc-accent-text)]">
-                Нэгдсэн сан
-              </span>
-            </div>
-            {fe.description || fe.serviceId ? (
-              <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.description ?? fe.serviceId}</p>
-            ) : null}
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--oc-muted3)]">
-              <span>
-                Сан: {catalogPick.name}
-                {catalogPick.code ? ` · ${catalogPick.code}` : ""} · {formatTugrik(catalogPick.price)}
-              </span>
-              <button
-                type="button"
-                onClick={() => openCatalog("")}
-                className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
-              >
-                Сангаас дахин хайх
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDismissed(true);
-                  resetPick();
-                }}
-                className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
-              >
-                Болих
-              </button>
-            </div>
-          </div>
-        ) : null}
+          {searchableTab && catalogPick ? (
+            <>
+              <div className="relative">
+                <input
+                  name="description"
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={description}
+                  onChange={(e) => {
+                    setDismissed(true);
+                    setDescription(e.target.value);
+                  }}
+                  placeholder="Нэр"
+                  aria-label="Нэр"
+                  className={`auth-input !pr-24 ${fe.description || fe.serviceId ? "border-red-500/50" : ""}`}
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[6px] bg-[var(--oc-accent)]/10 px-2 py-[3px] text-[11px] font-medium text-[var(--oc-accent-text)]">
+                  Нэгдсэн сан
+                </span>
+              </div>
+              {fe.description || fe.serviceId ? (
+                <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.description ?? fe.serviceId}</p>
+              ) : null}
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--oc-muted3)]">
+                <span>
+                  Сан: {catalogPick.name}
+                  {catalogPick.code ? ` · ${catalogPick.code}` : ""} · {formatTugrik(catalogPick.price)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openCatalog("")}
+                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+                >
+                  Сангаас дахин хайх
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDismissed(true);
+                    resetPick();
+                  }}
+                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+                >
+                  Болих
+                </button>
+              </div>
+            </>
+          ) : null}
 
-        {tab === "labor" && !catalogPick ? (
-          <>
-            <div className="sm:col-span-3">
-              <Select
-                name="laborCategoryFilter"
-                value={laborCat}
-                onChange={(v) => {
-                  setLaborCat(v);
-                  setServiceId("");
-                  setDescription("");
-                  setUnitPrice("");
-                }}
-                placeholder="Бүх ангилал"
-                options={laborCategories.map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                }))}
-              />
-            </div>
-            <div className="sm:col-span-4">
-              {ownPicker(
+          {tab === "labor" && !catalogPick
+            ? ownPicker(
                 filteredLabor.map((s) => ({
                   value: s.id,
                   label: s.name,
                   hint: `${s.laborCategoryName ?? "Ангилалгүй"} · ${formatTugrik(s.price)}`,
                 })),
-                "— Ажил сонгох —",
+                "Ажил хайж нэмэх…",
                 "laborPick",
-              )}
-            </div>
-          </>
-        ) : null}
+              )
+            : null}
 
-        {tab === "diagnostic" ? (
-          <div className="sm:col-span-7">
-            <Select
-              name="diagnosticPick"
-              value={diagnosticTemplateId}
-              onChange={pickTemplate}
-              placeholder="— Оношилгоо сонгох —"
-              options={diagnosticTemplates.map((t) => ({
-                value: t.id,
-                label: t.name,
-                hint: `${formatTugrik(t.price)}${t.durationMin ? ` · ${t.durationMin}мин` : ""}`,
-              }))}
-            />
-            {fe.diagnosticTemplateId ? (
-              <p className="mt-1 text-xs text-red-400 light:text-red-600">
-                {fe.diagnosticTemplateId}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {tab === "part" && !catalogPick ? (
-          <div className="sm:col-span-7">
-            {ownPicker(
-              partServices.map((s) => ({
-                value: s.id,
-                label: `${s.name}${s.code ? ` · ${s.code}` : ""}`,
-                hint: `${s.stock != null ? (Number(s.stock) > 0 ? `${s.stock} ${s.unit} · ` : "Үлдэгдэлгүй · ") : ""}${formatTugrik(s.price)}`,
-              })),
-              "— Сэлбэг сонгох —",
-              "partPick",
-            )}
-          </div>
-        ) : null}
-
-        {tab === "custom" ? (
-          <>
-            <div className="sm:col-span-2">
+          {tab === "diagnostic" ? (
+            <>
               <Select
-                name="kind"
-                required
-                value={kind}
-                onChange={setKind}
-                error={fe.kind}
-                options={[
-                  { value: "LABOR", label: "Ажил" },
-                  { value: "DIAGNOSTIC", label: "Оношилгоо" },
-                  { value: "PART", label: "Сэлбэг" },
-                  { value: "FEE", label: "Хураамж" },
-                ]}
+                name="diagnosticPick"
+                value={diagnosticTemplateId}
+                onChange={pickTemplate}
+                placeholder="Оношилгоо сонгож нэмэх…"
+                options={diagnosticTemplates.map((t) => ({
+                  value: t.id,
+                  label: t.name,
+                  hint: `${formatTugrik(t.price)}${t.durationMin ? ` · ${t.durationMin}мин` : ""}`,
+                }))}
               />
-            </div>
-            <div className="sm:col-span-5">
+              {fe.diagnosticTemplateId ? (
+                <p className="mt-1 text-xs text-red-400 light:text-red-600">
+                  {fe.diagnosticTemplateId}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+
+          {tab === "part" && !catalogPick
+            ? ownPicker(
+                partServices.map((s) => ({
+                  value: s.id,
+                  label: `${s.name}${s.code ? ` · ${s.code}` : ""}`,
+                  hint: `${s.stock != null ? (Number(s.stock) > 0 ? `${s.stock} ${s.unit} · ` : "Үлдэгдэлгүй · ") : ""}${formatTugrik(s.price)}`,
+                })),
+                "Сэлбэг хайж нэмэх…",
+                "partPick",
+              )
+            : null}
+
+          {tab === "custom" ? (
+            <>
               <input
                 name="description"
                 type="text"
@@ -509,11 +486,106 @@ function FormContent({
               {fe.description ? (
                 <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.description}</p>
               ) : null}
-            </div>
-          </>
+            </>
+          ) : null}
+        </div>
+
+        {/* Төрлийн chip-үүд (Ажил / Оношилгоо / Сэлбэг / Гараар оруулах) */}
+        <div
+          role="group"
+          aria-label="Мөрийн төрөл"
+          className="flex min-h-[46px] flex-wrap items-center gap-1.5"
+        >
+          {TABS.map((t) => {
+            const active = tab === t;
+            const manual = t === "custom";
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => switchTab(t)}
+                disabled={!tabEnabled[t]}
+                aria-pressed={active}
+                className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active
+                    ? "border-[var(--oc-ink)] bg-[var(--oc-ink)] text-[var(--oc-panel)]"
+                    : `${manual ? "border-dashed" : ""} border-[var(--oc-line)] text-[var(--oc-ink)] enabled:hover:bg-[var(--oc-panel2)]`
+                }`}
+              >
+                {manual ? (
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 5v14" />
+                    <path d="M5 12h14" />
+                  </svg>
+                ) : null}
+                {TAB_LABEL[t]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {searchableTab && catalogQuery !== null ? (
+        <CatalogSearchPanel
+          type={catalogType}
+          initialQuery={catalogQuery}
+          onPick={(hit) => pickCatalog(hit, catalogType)}
+          onClose={() => setCatalogQuery(null)}
+        />
+      ) : null}
+
+      {/* Нэмэлт талбарууд + «Мөр нэмэх» — нягт нэг мөр (утсанд 2 багана) */}
+      <div
+        className={`grid grid-cols-2 items-start gap-2.5 sm:flex sm:flex-wrap ${secondaryRowClass}`}
+      >
+        {tab === "labor" && !catalogPick ? (
+          <div className="col-span-2 sm:w-56">
+            <Select
+              name="laborCategoryFilter"
+              value={laborCat}
+              onChange={(v) => {
+                setLaborCat(v);
+                setServiceId("");
+                setDescription("");
+                setUnitPrice("");
+              }}
+              placeholder="Бүх ангилал"
+              options={laborCategories.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
+            />
+          </div>
         ) : null}
 
-        <div className="sm:col-span-2">
+        {tab === "custom" ? (
+          <div className="col-span-2 sm:w-44">
+            <Select
+              name="kind"
+              required
+              value={kind}
+              onChange={setKind}
+              error={fe.kind}
+              options={[
+                { value: "LABOR", label: "Ажил" },
+                { value: "DIAGNOSTIC", label: "Оношилгоо" },
+                { value: "PART", label: "Сэлбэг" },
+                { value: "FEE", label: "Хураамж" },
+              ]}
+            />
+          </div>
+        ) : null}
+
+        <div className="sm:w-24">
           <input
             name="quantity"
             type="text"
@@ -525,14 +597,14 @@ function FormContent({
             }}
             placeholder="Тоо"
             aria-label="Тоо ширхэг"
-            className={`auth-input ${fe.quantity ? "border-red-500/50" : ""}`}
+            className={`auth-input font-plex-mono ${fe.quantity ? "border-red-500/50" : ""}`}
           />
           {fe.quantity ? (
             <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.quantity}</p>
           ) : null}
         </div>
 
-        <div className="sm:col-span-3">
+        <div className="sm:w-40">
           <div className="relative">
             <input
               ref={unitPriceRef}
@@ -551,7 +623,7 @@ function FormContent({
               onBlur={(e) => setUnitPrice(formatPriceInput(e.target.value))}
               placeholder="Нэгж үнэ"
               aria-label="Нэгж үнэ (₮)"
-              className={`auth-input pr-7 ${canChangePrice ? "" : "opacity-70 cursor-not-allowed"} ${fe.unitPrice ? "border-red-500/50" : ""}`}
+              className={`auth-input !pr-7 font-plex-mono ${canChangePrice ? "" : "opacity-70 cursor-not-allowed"} ${fe.unitPrice ? "border-red-500/50" : ""}`}
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[var(--oc-muted3)]">
               ₮
@@ -561,6 +633,22 @@ function FormContent({
             <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.unitPrice}</p>
           ) : null}
         </div>
+
+        <div className="col-span-2 flex min-h-10 flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:ml-auto">
+          {submitHint && !pending ? (
+            <span id="add-item-hint" className="text-xs text-[var(--oc-muted3)]">
+              {submitHint}
+            </span>
+          ) : null}
+          <button
+            type="submit"
+            disabled={pending || !canSubmit}
+            aria-describedby={submitHint && !pending ? "add-item-hint" : undefined}
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--oc-accent-fill)] px-4 text-sm font-semibold text-[var(--oc-on-accent)] transition-colors enabled:hover:bg-[var(--oc-accent-fill-hi)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pending ? "Нэмж байна..." : "+ Мөр нэмэх"}
+          </button>
+        </div>
       </div>
 
       {searchableTab && catalogPick ? (
@@ -569,22 +657,6 @@ function FormContent({
           {canChangePrice ? ", үнээр" : "ээр"} бүртгэгдэж, дараагийн удаа өөрийн жагсаалтаас шууд олдоно.
         </p>
       ) : null}
-
-      <div className="flex items-center justify-end gap-3 self-end">
-        {submitHint && !pending ? (
-          <span id="add-item-hint" className="text-xs text-[var(--oc-muted3)]">
-            {submitHint}
-          </span>
-        ) : null}
-        <Btn
-          type="submit"
-          disabled={pending || !canSubmit}
-          size="sm"
-          aria-describedby={submitHint && !pending ? "add-item-hint" : undefined}
-        >
-          {pending ? "Нэмж байна..." : "+ Мөр нэмэх"}
-        </Btn>
-      </div>
     </form>
   );
 }
