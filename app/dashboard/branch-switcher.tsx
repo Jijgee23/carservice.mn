@@ -121,7 +121,7 @@ export function BranchSwitcher({
   const chip = (
     <>
       <span
-        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${
           currentIsAll
             ? "bg-violet-500/15 text-violet-300 light:text-violet-700"
             : "bg-[var(--oc-accent)]/15 text-[var(--oc-accent)]"
@@ -130,14 +130,14 @@ export function BranchSwitcher({
         {currentIsAll ? <GridIcon /> : <PinIcon />}
       </span>
       <span className="flex min-w-0 flex-col text-left leading-tight">
-        <span className="flex items-center gap-1.5 font-plex-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
+        <span className="flex items-center gap-1.5 font-plex-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
           <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
           </span>
           {currentIsAll ? "Харж буй" : "Ажиллаж буй салбар"}
         </span>
-        <span className="truncate text-sm font-semibold text-[var(--oc-ink)]" title={currentName}>
+        <span className="max-w-[12rem] truncate text-[13px] font-semibold text-[var(--oc-ink)]" title={currentName}>
           {currentName}
         </span>
       </span>
@@ -149,7 +149,7 @@ export function BranchSwitcher({
   if (!canSwitch) {
     return (
       <div
-        className="flex min-w-0 shrink-0 items-center gap-3 rounded-xl border border-[var(--oc-line)] bg-[var(--oc-panel)] py-1.5 pl-1.5 pr-4"
+        className="flex h-10 min-w-0 flex-1 sm:flex-none items-center gap-2.5 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel)] pl-1.5 pr-3"
         title={locked ? "Өнөөдрийн ажлын хувиараар тогтоосон тул өөрчлөх боломжгүй." : `${firstName}, та энэ салбарт ажиллаж байна.`}
       >
         {chip}
@@ -164,7 +164,7 @@ export function BranchSwitcher({
   }
 
   return (
-    <div ref={containerRef} className="relative min-w-0 shrink-0 self-stretch">
+    <div ref={containerRef} className="relative min-w-0 flex-1 sm:flex-none">
       <button
         type="button"
         onClick={() => {
@@ -174,7 +174,7 @@ export function BranchSwitcher({
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`${firstName}, ажиллах салбараа солих`}
-        className={`group flex h-full w-full min-w-0 items-center gap-3 rounded-xl border bg-[var(--oc-panel)] py-1.5 pl-1.5 pr-3 transition-colors sm:w-auto ${
+        className={`group flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border bg-[var(--oc-panel)] pl-1.5 pr-2 transition-colors ${
           open
             ? "border-[var(--oc-accent)]/50 ring-2 ring-[var(--oc-accent)]/15"
             : "border-[var(--oc-line)] hover:border-[var(--oc-line2)] hover:bg-[var(--oc-panel2)]"
@@ -200,7 +200,7 @@ export function BranchSwitcher({
       </button>
 
       {open ? (
-        <div className="absolute left-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)]">
+        <div className="absolute left-0 sm:left-auto sm:right-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)]">
           <div className="px-4 pb-2 pt-3.5">
             <div className="text-[15px] font-semibold text-[var(--oc-ink)]">Ажиллах салбар</div>
             <div className="mt-0.5 text-xs text-[var(--oc-muted3)]">Сонгосон салбарын өгөгдөл харагдана.</div>

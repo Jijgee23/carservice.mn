@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { getSubscriptionState } from "@/lib/subscription-server";
 import { setTenantContext } from "@/lib/tenant-context";
 import { loadServiceKeyChoices } from "@/lib/tenant-service-keys";
-import { QuickActions } from "./_components/quick-actions";
+import { NewOrderButton, QuickSearch } from "./_components/quick-actions";
 import { ServiceKeysGate } from "./_components/service-keys-gate";
 import { ShopNameGate } from "./_components/shop-name-gate";
 
@@ -141,11 +141,12 @@ export default async function DashboardLayout({
           />
           <SubscriptionGuard locked={subState.locked} isOwner={user.isOwner} />
 
-         <div className="px-4 sm:px-6 lg:px-8 pt-3">
-  <div className="flex flex-col sm:flex-row sm:items-stretch gap-3">
-              {canSeeOrders ? <QuickActions canCreateOrder={canCreate(user, "orders")} /> : null}
+          {/* Ерөнхий header: бүтэн өргөний мөр — зүүнд хайлт, баруунд салбар + үндсэн үйлдэл. */}
+          <header className="flex flex-wrap items-center gap-3 border-b border-[var(--oc-line)] bg-[var(--oc-panel)] px-4 py-3 sm:px-6 lg:px-8">
+            {canSeeOrders ? <QuickSearch /> : null}
+            <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
               {!branchVisibility.hideBranches &&
-                (user.workingBranchId === ALL_BRANCHES || user.workingBranch) ? (
+              (user.workingBranchId === ALL_BRANCHES || user.workingBranch) ? (
                 <BranchSwitcher
                   firstName={user.firstName}
                   currentBranch={user.workingBranch}
@@ -153,38 +154,38 @@ export default async function DashboardLayout({
                   branches={switchableBranches}
                   allowAllBranches={allowAllBranches}
                   locked={Boolean(lockedBranch)}
-
                 />
               ) : null}
-
-              <BranchRosterSync
-                lockedBranchId={lockedBranch?.branchId ?? null}
-                currentBranchId={
-                  user.workingBranchId && user.workingBranchId !== ALL_BRANCHES
-                    ? user.workingBranchId
-                    : null
-                }
-              />
-
-              <SubscriptionBanner
-                locked={subState.locked}
-                isTrial={subState.active?.isTrial ?? false}
-                daysLeft={subState.active?.daysLeft ?? 0}
-                expiresAt={subState.active?.expiresAt ?? null}
-                expiringSoon={subState.expiringSoon}
-                hasPendingPayment={subState.hasPendingPayment}
-                isOwner={user.isOwner}
-                className="flex-1 min-w-0"
-              />
-
-              <WebPushBar
-                target="user"
-                description="засварын хуудас, цаг захиалгын мэдэгдэл"
-                 className="shrink-0 self-stretch"
-              />
+              {canSeeOrders && canCreate(user, "orders") ? <NewOrderButton /> : null}
             </div>
-          </div>
+            <BranchRosterSync
+              lockedBranchId={lockedBranch?.branchId ?? null}
+              currentBranchId={
+                user.workingBranchId && user.workingBranchId !== ALL_BRANCHES
+                  ? user.workingBranchId
+                  : null
+              }
+            />
+          </header>
 
+          {/* Захиалгын/мэдэгдлийн анхааруулга — байхгүй үед мөр бүхэлдээ нуугдана. */}
+          <div className="flex flex-col gap-3 px-4 pt-3 empty:hidden sm:flex-row sm:items-stretch sm:px-6 lg:px-8">
+            <SubscriptionBanner
+              locked={subState.locked}
+              isTrial={subState.active?.isTrial ?? false}
+              daysLeft={subState.active?.daysLeft ?? 0}
+              expiresAt={subState.active?.expiresAt ?? null}
+              expiringSoon={subState.expiringSoon}
+              hasPendingPayment={subState.hasPendingPayment}
+              isOwner={user.isOwner}
+              className="flex-1 min-w-0"
+            />
+            <WebPushBar
+              target="user"
+              description="засварын хуудас, цаг захиалгын мэдэгдэл"
+              className="shrink-0 self-stretch"
+            />
+          </div>
 
           <main className="flex-1 flex flex-col min-w-0">{children}</main>
           {showShopNameGate ? <ShopNameGate currentName={shopNameRow.name} /> : null}
