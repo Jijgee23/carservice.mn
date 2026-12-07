@@ -1,4 +1,4 @@
-import { formerPlate } from "@/lib/vehicle-plate";
+import { formerPlate, plateLabel } from "@/lib/vehicle-plate";
 import { orderCompleteBlocker } from "@/lib/orders/order-complete-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,6 +59,7 @@ import { formatDuration } from "@/lib/category-duration";
 import { OrderForm } from "../order-form";
 import { FlagChip, StatusChip } from "@/app/_components/status-chip";
 import { vehicleOwnerIsOrganization } from "@/lib/vehicles/owner-kind";
+import { PAYMENT_MODES } from "@/lib/orders/payment-mode";
 
 export const metadata = {
   title: "Засварын хуудасны дэлгэрэнгүй",
@@ -122,6 +123,7 @@ export default async function OrderDetailPage({
           select: {
             id: true,
             plate: true,
+            vin: true,
             make: true,
             model: true,
             year: true,
@@ -312,277 +314,485 @@ export default async function OrderDetailPage({
       .filter((id): id is string => Boolean(id)),
   );
 
-  return (
-    <div className="p-4 sm:p-6 max-w-full flex-1 flex flex-col min-h-0 w-full">
-      <nav className="flex items-center gap-1.5 text-[13px] text-[var(--oc-muted3)] mb-3">
-        <Link href="/dashboard/orders" className="hover:text-[var(--oc-accent-hi)] transition-colors">
-          Засварын хуудас
-        </Link>
-        <span>/</span>
-        <span className="text-[var(--oc-muted)]">#{order.number}</span>
-      </nav>
+  const fmtDate = (d: Date, withTime = true) =>
+    d.toLocaleString("mn-MN", {
+      timeZone: "Asia/Ulaanbaatar",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+      hour12: false,
+    });
+  const assigneeName = order.assignedTo
+    ? `${order.assignedTo.lastName} ${order.assignedTo.firstName}`
+    : null;
+  const assigneeInitials = order.assignedTo
+    ? `${order.assignedTo.firstName.charAt(0)}${order.assignedTo.lastName.charAt(0)}`.toUpperCase()
+    : "";
+  const elapsedMinutes = order.startedAt
+    ? Math.max(0, Math.round(((order.completedAt ?? new Date()).getTime() - order.startedAt.getTime()) / 60000))
+    : null;
+  const oldPlate = formerPlate(order.plateSnapshot, order.vehicle.plate);
+  const canOpenEditForm = isEditable && canEditOrder && fullOrderEditor;
+  const paymentMode = order.isInternal ? "internal" : order.isPostpaid ? "postpaid" : "regular";
+  const paymentModeInfo = PAYMENT_MODES.find((m) => m.value === paymentMode);
 
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">
-              Засварын хуудас #{order.number}
-            </h1>
-            {/* Төлөв (өнгөт цэгтэй) → шинж чанар (хүрээтэй, саармаг). Товчнуудаас тусдаа. */}
-            <div data-tour="order-badges" className="flex flex-wrap items-center gap-1.5">
-              <StatusChip tone={ORDER_STATUS_TONE[status]} pulse={status === "IN_PROGRESS"}>
-                {ORDER_STATUS_LABEL[status]}
-              </StatusChip>
-              {order.isInternal ? null : (
-                <StatusChip tone={PAYMENT_STATUS_TONE[paymentStatus]}>
-                  {PAYMENT_STATUS_LABEL[paymentStatus]}
+  // Явцын шат — бодит төлөв/огноогоор (QC шат системд байхгүй).
+  type Step = { key: string; label: string; done: boolean; sub?: string | null };
+  const steps: Step[] = [
+    { key: "intake", label: "Хүлээн авсан", done: true, sub: fmtDate(order.intakeRecordedAt ?? order.createdAt, false) },
+    {
+      key: "work",
+      label: "Засвар",
+      done: status === "COMPLETED",
+      sub: order.startedAt ? `${fmtDate(order.startedAt, false)}-нөөс` : null,
+    },
+    ...(order.isInternal
+      ? []
+      : [
+          {
+            key: "pay",
+            label: order.isPostpaid ? "Тооцоо (дараа)" : "Төлбөр",
+            done: paymentStatus === "PAID",
+            sub: order.paidAt ? fmtDate(order.paidAt, false) : null,
+          },
+        ]),
+    {
+      key: "done",
+      label: "Дууссан",
+      done: status === "COMPLETED",
+      sub: order.completedAt ? fmtDate(order.completedAt, false) : null,
+    },
+  ];
+  const currentStepKey = status === "SCHEDULED" ? "work" : (steps.find((s) => !s.done)?.key ?? null);
+
+  return (
+    <div className="flex-1 w-full min-h-0">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-[18px] p-4 sm:px-8 sm:py-6">
+        {/* Толгой: гарчиг + машин/үйлчлүүлэгч/мастер, баруун талд үйлдлүүд */}
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
+            <nav aria-label="Замчлал" className="text-[13px] text-[var(--oc-muted3)]">
+              <Link href="/dashboard/orders" className="transition-colors hover:text-[var(--oc-accent-text)]">
+                Засварын хуудас
+              </Link>{" "}
+              / <span className="font-plex-mono">#{order.number}</span>
+            </nav>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[26px] font-bold tracking-tight text-[var(--oc-ink)] sm:text-[28px]">
+                Засварын хуудас <span className="font-plex-mono font-medium">#{order.number}</span>
+              </h1>
+              <div data-tour="order-badges" className="flex flex-wrap items-center gap-1.5">
+                <StatusChip tone={ORDER_STATUS_TONE[status]} pulse={status === "IN_PROGRESS"}>
+                  {ORDER_STATUS_LABEL[status]}
                 </StatusChip>
-              )}
-              {order.isInternal ? <FlagChip icon={<BuildingIcon />}>{INTERNAL_LABEL}</FlagChip> : null}
-              {order.isPostpaid ? <FlagChip icon={<ContractIcon />}>{POSTPAID_LABEL}</FlagChip> : null}
+                {order.isInternal ? <FlagChip icon={<BuildingIcon />}>{INTERNAL_LABEL}</FlagChip> : null}
+                {order.isPostpaid ? <FlagChip icon={<ContractIcon />}>{POSTPAID_LABEL}</FlagChip> : null}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-[var(--oc-muted3)]">
+              <span>
+                <b className="font-semibold text-[var(--oc-ink)]">
+                  {order.vehicle.make} {order.vehicle.model}
+                </b>
+                {order.vehicle.year ? ` · ${order.vehicle.year}` : ""}
+              </span>
+              <span className="rounded-md border border-dashed border-[var(--oc-muted4)] bg-[var(--oc-panel)] px-2 py-0.5 font-plex-mono text-xs text-[var(--oc-ink)]">
+                {plateLabel(order.vehicle.plate, order.vehicle.vin)}
+              </span>
+              {oldPlate ? <span className="text-xs">(хуучин: {oldPlate})</span> : null}
+              <span>
+                Үйлчлүүлэгч <b className="font-medium text-[var(--oc-ink)]">{customerLabel(order.customer)}</b>
+              </span>
+              {assigneeName ? (
+                <span>
+                  Мастер <b className="font-medium text-[var(--oc-ink)]">{assigneeName}</b>
+                </span>
+              ) : null}
             </div>
           </div>
-          <p className="text-sm text-[var(--oc-muted3)] mt-1">
-            {customerLabel(order.customer)} · {order.vehicle.plate}
-            {formerPlate(order.plateSnapshot, order.vehicle.plate) ? (
-              <span className="text-[var(--oc-muted3)]">
-                {" "}
-                (хуучин: {formerPlate(order.plateSnapshot, order.vehicle.plate)})
+
+          <div className="flex flex-wrap items-center gap-2">
+            {status === "IN_PROGRESS" && elapsedMinutes != null ? (
+              <span
+                title="Засвар эхэлснээс хойш"
+                className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--oc-ink)] px-3 text-sm text-[var(--oc-panel)]"
+              >
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2 2M9 2h6" />
+                </svg>
+                <span className="font-plex-mono">{formatDuration(elapsedMinutes)}</span>
               </span>
             ) : null}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/dashboard/orders/${order.id}/print`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--oc-line)] px-3 py-1.5 text-sm text-[var(--oc-ink2)] hover:text-[var(--oc-ink)] hover:border-[var(--oc-line2)] transition-colors"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" />
-              <path d="M6 14h12v7H6z" />
-            </svg>
-            Хэвлэх
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          <section id="order-items" className="scroll-mt-20 rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] relative z-10">
-            <div data-tour="order-items" className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--oc-line)]">
-              <div>
-                <h2 className="font-semibold text-[var(--oc-ink)]">Үйлчилгээ</h2>
-                <p className="text-xs text-[var(--oc-muted3)] mt-0.5">
-                  {order.items.length} үйлчилгээ · {filledDiagnosticCount}/
-                  {diagnosticItems.length} оношилгоо · нийт{" "}
-                  <strong className="font-plex-mono text-[var(--oc-ink)]">
-                    {formatTugrik(order.totalAmount?.toString() ?? "0")}
-                  </strong>
-                </p>
-              </div>
-              {diagnosticTemplates.length === 0 && canEditOrder && diagnosticsInPlan ? (
-                <Link
-                  href="/dashboard/services/diagnostics/new"
-                  className="shrink-0 text-xs text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+            <Link href={`/dashboard/orders/${order.id}/print`} className={HEAD_BTN}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                <path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z" />
+              </svg>
+              Хэвлэх
+            </Link>
+            {canDeleteOrder ? (
+              <details className="relative">
+                <summary
+                  aria-label="Бусад үйлдэл"
+                  title="Бусад үйлдэл"
+                  className={`${HEAD_BTN} w-10 cursor-pointer list-none justify-center px-0 [&::-webkit-details-marker]:hidden`}
                 >
-                  Загвар үүсгэх →
-                </Link>
-              ) : null}
-            </div>
-
-            {orderStarted && activeItems.length > 0 ? (
-              <div className="px-5 py-3 border-b border-[var(--oc-line)]">
-                <div className="flex items-center justify-between gap-3 mb-1.5">
-                  <span className="text-xs text-[var(--oc-muted3)]">
-                    Гүйцэтгэл · {completedItemsCount}/{activeItems.length} дууссан
-                  </span>
-                  <span
-                    className={`font-plex-mono text-xs font-semibold tabular-nums ${progressPercent >= 100
-                        ? "text-emerald-400 light:text-emerald-600"
-                        : "text-[var(--oc-accent-text)]"
-                      }`}
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="1.6" />
+                    <circle cx="12" cy="12" r="1.6" />
+                    <circle cx="19" cy="12" r="1.6" />
+                  </svg>
+                </summary>
+                <div className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] p-4 shadow-xl">
+                  <ConfirmForm
+                    action={deleteOrderAction}
+                    message={`Засварын хуудас #${order.number}-ыг устгах уу? Энэ үйлдлийг буцаах боломжгүй.`}
                   >
-                    {progressPercent}%
-                  </span>
+                    <p className="mb-3 text-xs text-[var(--oc-muted3)]">
+                      Засварын хуудсыг устгасны дараа сэргээх боломжгүй.
+                    </p>
+                    <input type="hidden" name="id" value={order.id} />
+                    <Btn type="submit" variant="danger" className="w-full">
+                      Засварын хуудсыг устгах
+                    </Btn>
+                  </ConfirmForm>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-300 ${progressPercent >= 100 ? "bg-emerald-500" : "bg-[var(--oc-accent)]"
-                      }`}
-                    style={{ width: `${progressPercent}%` }}
+              </details>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Явцын шат */}
+        {status === "CANCELLED" ? (
+          <div className="rounded-[14px] border border-red-500/30 bg-red-500/[0.08] px-[18px] py-3.5 text-sm font-medium text-red-400 light:text-red-700">
+            Энэ засварын хуудас цуцлагдсан.
+          </div>
+        ) : (
+          <ol
+            aria-label="Засварын явц"
+            className="flex items-center gap-2.5 overflow-x-auto rounded-[14px] border border-[var(--oc-line)] bg-[var(--oc-panel)] px-[18px] py-3.5"
+          >
+            {steps.map((s, i) => {
+              const current = s.key === currentStepKey;
+              return (
+                <li key={s.key} className="contents">
+                  <span
+                    aria-current={current ? "step" : undefined}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] ${
+                      current
+                        ? "font-semibold text-[var(--oc-ink)]"
+                        : s.done
+                          ? "text-[var(--oc-ink)]"
+                          : "text-[var(--oc-muted3)]"
+                    }`}
+                  >
+                    {s.done ? (
+                      <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[var(--oc-ink)] text-[var(--oc-panel)]">
+                        <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                          <path d="M5 12l5 5 9-10" />
+                        </svg>
+                      </span>
+                    ) : current ? (
+                      <span className="box-border h-[22px] w-[22px] rounded-full border-[6px] border-[var(--oc-accent)] bg-[var(--oc-panel)]" />
+                    ) : (
+                      <span className="box-border h-[22px] w-[22px] rounded-full border-2 border-[var(--oc-muted4)]" />
+                    )}
+                    {s.label}
+                    {s.sub && (current || s.done) ? (
+                      <span className="font-plex-mono text-xs font-normal text-[var(--oc-muted3)]">{s.sub}</span>
+                    ) : null}
+                  </span>
+                  {i < steps.length - 1 ? (
+                    <span
+                      aria-hidden="true"
+                      className={`h-0.5 min-w-4 flex-1 ${s.done ? "bg-[var(--oc-ink)]" : "bg-[var(--oc-line)]"}`}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <div className="flex flex-wrap items-start gap-[18px]">
+          <main className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
+            <section id="order-items" className={`${CARD} relative z-10 scroll-mt-20`}>
+              <div data-tour="order-items" className="flex flex-wrap items-center gap-2.5 px-[22px] pt-5 pb-3.5">
+                <h2 className="flex-1 text-base font-semibold text-[var(--oc-ink)]">Ажил, сэлбэг</h2>
+                <span className="text-xs text-[var(--oc-muted3)]">
+                  {order.items.length} мөр
+                  {diagnosticItems.length > 0 ? ` · ${filledDiagnosticCount}/${diagnosticItems.length} оношилгоо` : ""} · нийт{" "}
+                  <b className="font-plex-mono font-medium text-[var(--oc-ink)]">
+                    {formatTugrik(order.totalAmount?.toString() ?? "0")}
+                  </b>
+                </span>
+                {diagnosticTemplates.length === 0 && canEditOrder && diagnosticsInPlan ? (
+                  <Link
+                    href="/dashboard/services/diagnostics/new"
+                    className="shrink-0 text-xs text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+                  >
+                    Оношилгооны загвар үүсгэх →
+                  </Link>
+                ) : null}
+              </div>
+
+              {isEditable && canEditOrder ? (
+                <div data-tour="order-add-item" className="px-[22px] pb-4">
+                  <AddItemForm
+                    orderId={order.id}
+                    services={services.map((s) => ({
+                      id: s.id,
+                      type: s.type as ServiceKind,
+                      name: s.name,
+                      code: s.code,
+                      unit: s.unit?.name ?? "",
+                      price: s.price.toString(),
+                      stock: s.stock != null ? s.stock.toString() : null,
+                      laborCategoryId: s.categoryId,
+                      laborCategoryName: s.category?.name ?? null,
+                    }))}
+                    diagnosticTemplates={diagnosticTemplates
+                      .filter((t) => !usedDiagnosticTemplateIds.has(t.id))
+                      .map((t) => ({
+                        id: t.id,
+                        name: t.name,
+                        price: t.price?.toString() ?? "0",
+                        durationMin: t.durationMin,
+                      }))}
+                    canChangePrice={canChangeItemPrice}
                   />
                 </div>
-              </div>
-            ) : null}
-
-            {order.items.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-[var(--oc-muted3)]">
-                Үйлчилгээ нэмэгдээгүй байна. Доороос нэмнэ үү.
-              </div>
-            ) : (
-              <OrderItems
-                items={order.items.map((it) => ({
-                  id: it.id,
-                  kind: it.kind,
-                  description: it.description,
-                  quantity: it.quantity.toString(),
-                  unitPrice: it.unitPrice.toString(),
-                  total: it.total.toString(),
-                  status: it.status,
-                  cancelledAt: it.cancelledAt?.toISOString() ?? null,
-                  cancelledByName: it.cancelledBy
-                    ? `${it.cancelledBy.lastName} ${it.cancelledBy.firstName}`
-                    : null,
-                  diagnosticReportId: it.diagnosticReportId,
-                }))}
-                orderId={order.id}
-                canEdit={isEditable && canEditOrder}
-                canChangeStatus={isEditable && canChangeItemStatus}
-                canChangePrice={isEditable && canChangeItemPrice}
-                canViewHistory={canViewItemHistory}
-                orderStarted={orderStarted}
-                paymentLocked={hasPaidPayment}
-              />
-            )}
-
-            {isEditable && canEditOrder ? (
-              <div data-tour="order-add-item" className="px-5 py-4 border-t border-[var(--oc-line)] bg-[var(--oc-panel2)]">
-                <AddItemForm
-                  orderId={order.id}
-                  services={services.map((s) => ({
-                    id: s.id,
-                    type: s.type as ServiceKind,
-                    name: s.name,
-                    code: s.code,
-                    unit: s.unit?.name ?? "",
-                    price: s.price.toString(),
-                    stock: s.stock != null ? s.stock.toString() : null,
-                    laborCategoryId: s.categoryId,
-                    laborCategoryName: s.category?.name ?? null,
-                  }))}
-                  diagnosticTemplates={diagnosticTemplates
-                    .filter((t) => !usedDiagnosticTemplateIds.has(t.id))
-                    .map((t) => ({
-                      id: t.id,
-                      name: t.name,
-                      price: t.price?.toString() ?? "0",
-                      durationMin: t.durationMin,
-                    }))}
-                  canChangePrice={canChangeItemPrice}
-                />
-              </div>
-            ) : null}
-          </section>
-
-          {isEditable && canEditOrder && fullOrderEditor ? (
-            <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-4 sm:p-5">
-              <h2 className="font-semibold text-[var(--oc-ink)] mb-5">Засварын хуудасны мэдээлэл</h2>
-              <OrderForm
-                initial={{
-                  id: order.id,
-                  branchId: order.branchId,
-                  customerId: order.customerId,
-                  vehicleId: order.vehicleId,
-                  assignedToId: order.assignedToId,
-                  scheduledAt: order.scheduledAt,
-                  notes: order.notes,
-                  isPostpaid: order.isPostpaid,
-                  isInternal: order.isInternal,
-                }}
-                branches={branches}
-                customers={customers}
-                vehicles={vehicles}
-                technicians={technicians}
-                backHref="/dashboard/orders"
-                hasPaidPayment={hasPaidPayment}
-                hideBranches={hideBranches}
-              />
-            </section>
-          ) : null}
-        </div>
-
-        <aside className={`flex flex-col gap-6 ${fullOrderEditor ? "" : "order-first lg:order-none"}`}>
-          {/* Эцсийн төлөвт карт харуулахгүй — статус нь дээд badge-д аль
-              хэдийн байгаа тул давхардана */}
-          {allowedTransitions.length > 0 ? (
-            <div id="order-status" data-tour="order-status" className="scroll-mt-20 relative rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
-              <h2 className="font-semibold text-[var(--oc-ink)] mb-4 text-sm">Төлөв</h2>
-              <StatusControls
-                orderId={order.id}
-                transitions={allowedTransitions}
-                disabled={!canEditOrder}
-                currentStatus={order.status as OrderStatus}
-                estimatedDurationMinutes={order.estimatedDurationMinutes}
-                serviceItemDurationMinutes={serviceItemDurationMinutes}
-                completeBlockedReason={completeBlockedReason}
-                cancelBlockedReason={orderPayments.some((p) => p.status === "PAID" && lockedPaymentIds.has(p.id)) ? PAID_PAYMENT_LOCKED_CANCEL_REASON : null}
-              />
-            </div>
-          ) : null}
-
-          {order.isInternal ? (
-            <div data-tour="order-payment" className="rounded-[10px] border border-slate-500/25 bg-slate-500/[0.08] p-5 text-sm">
-              <h2 className="font-semibold text-[var(--oc-ink)] mb-2 text-sm">Төлбөр</h2>
-              <p className="text-xs text-slate-300 light:text-slate-700">{INTERNAL_PAYMENT_NOTE}</p>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-[var(--oc-muted3)] text-xs">Нийт дүн</span>
-                <span className="font-plex-mono text-[var(--oc-ink2)]">
-                  {formatTugrik(order.totalAmount?.toString() ?? "0")}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div data-tour="order-payment" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-[var(--oc-ink)] text-sm">Төлбөр</h2>
-                <StatusChip tone={PAYMENT_STATUS_TONE[paymentStatus]}>
-                  {PAYMENT_STATUS_LABEL[paymentStatus]}
-                </StatusChip>
-              </div>
-              <dl className="space-y-2 text-sm mb-4">
-                <div className="flex items-center justify-between">
-                  <dt className="text-[var(--oc-muted3)] text-xs">Нийт дүн</dt>
-                  <dd className="font-plex-mono text-[var(--oc-ink2)]">
-                    {formatTugrik(order.totalAmount?.toString() ?? "0")}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн</dt>
-                  <dd className="font-plex-mono text-[var(--oc-ink2)]">
-                    {order.paidAmount
-                      ? formatTugrik(order.paidAmount.toString())
-                      : "—"}
-                  </dd>
-                </div>
-                {order.paidAt ? (
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--oc-muted3)] text-xs">Төлсөн огноо</dt>
-                    <dd className="font-plex-mono text-[var(--oc-ink2)] text-xs">
-                      {order.paidAt.toLocaleString("mn-MN", { hour12: false })}
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between pt-2 mt-1 border-t border-[var(--oc-line)]">
-                  <dt className="text-[var(--oc-ink2)] text-xs font-semibold">Үлдэгдэл</dt>
-                  {new Prisma.Decimal(remainingAmount).gt(0) ? (
-                    <dd className="font-plex-mono text-lg font-semibold text-[var(--oc-warn)]">
-                      {formatTugrik(remainingAmount)}
-                    </dd>
-                  ) : (
-                    <dd className="font-plex-mono text-lg font-semibold text-emerald-300 light:text-emerald-700">
-                      ✓ {formatTugrik("0")}
-                    </dd>
-                  )}
-                </div>
-              </dl>
-              {order.isPostpaid ? (
-                <p className="text-xs text-sky-400/90 light:text-sky-700 mb-4 -mt-1">
-                  Дараа төлбөрт засварын хуудас — төлбөрийг гэрээгээр нэгтгэн төлнө.
-                </p>
               ) : null}
-              {(orderPayments.length > 0 || canRecordPayments || (canEditPayments && canSettle && paymentStatus !== "PAID")) ? (
-                <div id="order-payments" className="scroll-mt-20 mt-4 pt-4 border-t border-[var(--oc-line)]">
-                  <div className="font-plex-mono text-[10.5px] text-[var(--oc-muted3)] uppercase tracking-[0.1em] mb-2">
+
+              {orderStarted && activeItems.length > 0 ? (
+                <div className="border-t border-[var(--oc-line2)] px-[22px] py-3">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="text-xs text-[var(--oc-muted3)]">
+                      Гүйцэтгэл · {completedItemsCount}/{activeItems.length} дууссан
+                    </span>
+                    <span
+                      className={`font-plex-mono text-xs font-semibold tabular-nums ${
+                        progressPercent >= 100 ? "text-[var(--oc-ok)]" : "text-[var(--oc-accent-text)]"
+                      }`}
+                    >
+                      {progressPercent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--oc-line2)]">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-300 ${
+                        progressPercent >= 100 ? "bg-[var(--oc-ok)]" : "bg-[var(--oc-accent)]"
+                      }`}
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {order.items.length === 0 ? (
+                <div className="border-t border-[var(--oc-line2)] px-5 py-10 text-center text-sm text-[var(--oc-muted3)]">
+                  {isEditable && canEditOrder
+                    ? "Ажил, сэлбэг нэмэгдээгүй байна. Дээрээс хайж нэмнэ үү."
+                    : "Ажил, сэлбэг нэмэгдээгүй байна."}
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-b-2xl border-t border-[var(--oc-line2)]">
+                  <OrderItems
+                    items={order.items.map((it) => ({
+                      id: it.id,
+                      kind: it.kind,
+                      description: it.description,
+                      quantity: it.quantity.toString(),
+                      unitPrice: it.unitPrice.toString(),
+                      total: it.total.toString(),
+                      status: it.status,
+                      cancelledAt: it.cancelledAt?.toISOString() ?? null,
+                      cancelledByName: it.cancelledBy
+                        ? `${it.cancelledBy.lastName} ${it.cancelledBy.firstName}`
+                        : null,
+                      diagnosticReportId: it.diagnosticReportId,
+                    }))}
+                    orderId={order.id}
+                    canEdit={isEditable && canEditOrder}
+                    canChangeStatus={isEditable && canChangeItemStatus}
+                    canChangePrice={isEditable && canChangeItemPrice}
+                    canViewHistory={canViewItemHistory}
+                    orderStarted={orderStarted}
+                    paymentLocked={hasPaidPayment}
+                  />
+                </div>
+              )}
+            </section>
+
+            {/* Үйл явдал — одоо байгаа огноо, хүлээн авалт, тэмдэглэлээс (зөвхөн харах). */}
+            <section className={`${CARD} flex flex-col gap-3.5 px-[22px] py-5`}>
+              <h2 className="text-base font-semibold text-[var(--oc-ink)]">Үйл явдал, тэмдэглэл</h2>
+              <ol className="flex flex-col pt-1">
+                {order.completedAt ? <TimelineEvent tone="ok" title="Дууссан" time={fmtDate(order.completedAt)} /> : null}
+                {order.paidAt && !order.isInternal ? (
+                  <TimelineEvent tone="ink" title="Төлбөр төлөгдсөн" time={fmtDate(order.paidAt)} />
+                ) : null}
+                {order.startedAt ? (
+                  <TimelineEvent tone="accent" title="Засвар эхэлсэн" meta={assigneeName} time={fmtDate(order.startedAt)} />
+                ) : null}
+                {order.notes ? (
+                  <TimelineEvent tone="muted" title="Тэмдэглэл">
+                    <p className="whitespace-pre-wrap rounded-[10px] bg-[var(--oc-panel2)] px-3 py-2 text-sm leading-relaxed text-[var(--oc-ink2)]">
+                      {order.notes}
+                    </p>
+                  </TimelineEvent>
+                ) : null}
+                <TimelineEvent
+                  tone="ink"
+                  title="Хүлээн авсан"
+                  time={order.intakeRecordedAt ? fmtDate(order.intakeRecordedAt) : null}
+                >
+                  <IntakeRecord
+                    notes={order.intakeNotes}
+                    photos={order.intakePhotos}
+                    signaturePath={order.intakeSignaturePath}
+                    mileageKm={order.intakeMileageKm}
+                    checklist={parseChecklistSnapshot(order.intakeChecklist)}
+                    recordedAtLabel={
+                      order.intakeRecordedAt
+                        ? order.intakeRecordedAt.toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar", hour12: false })
+                        : null
+                    }
+                    recordedBy={
+                      order.intakeRecordedBy
+                        ? [order.intakeRecordedBy.lastName, order.intakeRecordedBy.firstName].filter(Boolean).join(" ")
+                        : null
+                    }
+                  />
+                </TimelineEvent>
+                <TimelineEvent
+                  tone="muted"
+                  title="Хуудас үүссэн"
+                  meta={order.scheduledAt ? `${fmtDate(order.scheduledAt)}-д товлосон` : null}
+                  time={fmtDate(order.createdAt)}
+                />
+              </ol>
+            </section>
+
+            {canOpenEditForm ? (
+              <details id="order-edit" className={`${CARD} group scroll-mt-20`}>
+                <summary className="flex cursor-pointer list-none items-center gap-3 px-[22px] py-4 [&::-webkit-details-marker]:hidden">
+                  <span className="flex-1 text-base font-semibold text-[var(--oc-ink)]">Засварын хуудасны мэдээлэл засах</span>
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="text-[var(--oc-muted3)] transition-transform group-open:rotate-180"
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </summary>
+                <div id="order-edit-form" className="scroll-mt-20 border-t border-[var(--oc-line2)] px-[22px] py-5">
+                  <OrderForm
+                    initial={{
+                      id: order.id,
+                      branchId: order.branchId,
+                      customerId: order.customerId,
+                      vehicleId: order.vehicleId,
+                      assignedToId: order.assignedToId,
+                      scheduledAt: order.scheduledAt,
+                      notes: order.notes,
+                      isPostpaid: order.isPostpaid,
+                      isInternal: order.isInternal,
+                    }}
+                    branches={branches}
+                    customers={customers}
+                    vehicles={vehicles}
+                    technicians={technicians}
+                    backHref="/dashboard/orders"
+                    hasPaidPayment={hasPaidPayment}
+                    hideBranches={hideBranches}
+                  />
+                </div>
+              </details>
+            ) : null}
+          </main>
+
+          <aside
+            className={`flex min-w-0 max-w-full flex-[1_1_320px] flex-col gap-4 lg:max-w-[400px] ${
+              fullOrderEditor ? "" : "order-first lg:order-none"
+            }`}
+          >
+            {allowedTransitions.length > 0 ? (
+              <section id="order-status" data-tour="order-status" className={`${CARD} relative scroll-mt-20 px-[22px] py-5`}>
+                <h2 className="mb-3.5 text-base font-semibold text-[var(--oc-ink)]">Төлөв</h2>
+                <StatusControls
+                  orderId={order.id}
+                  transitions={allowedTransitions}
+                  disabled={!canEditOrder}
+                  currentStatus={order.status as OrderStatus}
+                  estimatedDurationMinutes={order.estimatedDurationMinutes}
+                  serviceItemDurationMinutes={serviceItemDurationMinutes}
+                  completeBlockedReason={completeBlockedReason}
+                  cancelBlockedReason={
+                    orderPayments.some((p) => p.status === "PAID" && lockedPaymentIds.has(p.id))
+                      ? PAID_PAYMENT_LOCKED_CANCEL_REASON
+                      : null
+                  }
+                />
+              </section>
+            ) : null}
+
+            <section data-tour="order-payment" className={`${CARD} flex flex-col gap-3.5 px-[22px] py-5`}>
+              <div className="flex items-center gap-2.5">
+                <h2 className="flex-1 text-base font-semibold text-[var(--oc-ink)]">Төлбөр</h2>
+                {order.isInternal ? null : (
+                  <StatusChip tone={PAYMENT_STATUS_TONE[paymentStatus]}>{PAYMENT_STATUS_LABEL[paymentStatus]}</StatusChip>
+                )}
+              </div>
+              <dl className="flex flex-col gap-2 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-[var(--oc-muted3)]">Нийт дүн</dt>
+                  <dd className="font-plex-mono text-[var(--oc-ink)]">{formatTugrik(order.totalAmount?.toString() ?? "0")}</dd>
+                </div>
+                {order.isInternal ? null : (
+                  <>
+                    <div className="flex justify-between">
+                      <dt className="text-[var(--oc-muted3)]">Төлсөн</dt>
+                      <dd className="font-plex-mono text-[var(--oc-ink)]">{formatTugrik(order.paidAmount?.toString() ?? "0")}</dd>
+                    </div>
+                    {order.paidAt ? (
+                      <div className="flex justify-between">
+                        <dt className="text-[var(--oc-muted3)]">Төлсөн огноо</dt>
+                        <dd className="font-plex-mono text-xs text-[var(--oc-ink)]">{fmtDate(order.paidAt)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex items-baseline justify-between border-t border-[var(--oc-line2)] pt-2.5">
+                      <dt className="font-semibold text-[var(--oc-ink)]">Үлдэгдэл</dt>
+                      {new Prisma.Decimal(remainingAmount).gt(0) ? (
+                        <dd className="font-plex-mono text-[22px] font-medium text-[var(--oc-ink)]">{formatTugrik(remainingAmount)}</dd>
+                      ) : (
+                        <dd className="font-plex-mono text-[22px] font-medium text-[var(--oc-ok)]">✓ {formatTugrik("0")}</dd>
+                      )}
+                    </div>
+                  </>
+                )}
+              </dl>
+              <div className="flex items-center gap-2 rounded-[10px] bg-[var(--oc-panel2)] px-3 py-2.5 text-[13px] text-[var(--oc-ink2)]">
+                <span className="flex-1">
+                  Нөхцөл: <b className="font-semibold text-[var(--oc-ink)]">{paymentModeInfo?.label}</b>
+                  {order.isInternal ? ` — ${INTERNAL_PAYMENT_NOTE}` : paymentModeInfo ? ` — ${paymentModeInfo.hint}` : ""}
+                </span>
+                {canOpenEditForm ? (
+                  <a href="#order-edit-form" className="shrink-0 font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]">
+                    Солих
+                  </a>
+                ) : null}
+              </div>
+              {!order.isInternal &&
+              (orderPayments.length > 0 || canRecordPayments || (canEditPayments && canSettle && paymentStatus !== "PAID")) ? (
+                <div id="order-payments" className="scroll-mt-20 border-t border-[var(--oc-line2)] pt-3.5">
+                  <div className="mb-2 font-plex-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
                     Төлбөрүүд
                   </div>
                   <OrderPaymentsList
@@ -609,170 +819,156 @@ export default async function OrderDetailPage({
                     pendingQPay={
                       pendingOrderPayment
                         ? {
-                          id: pendingOrderPayment.id,
-                          qrImage: pendingOrderPayment.qrImage,
-                          urls: Array.isArray(pendingOrderPayment.qpayUrls)
-                            ? (pendingOrderPayment.qpayUrls as unknown as QPayBankUrl[])
-                            : [],
-                          amount: pendingOrderPayment.amount.toString(),
-                        }
+                            id: pendingOrderPayment.id,
+                            qrImage: pendingOrderPayment.qrImage,
+                            urls: Array.isArray(pendingOrderPayment.qpayUrls)
+                              ? (pendingOrderPayment.qpayUrls as unknown as QPayBankUrl[])
+                              : [],
+                            amount: pendingOrderPayment.amount.toString(),
+                          }
                         : null
                     }
                   />
-                  {settlementLocked ? (
-                    <p className="mt-2 text-xs text-[var(--oc-muted3)]">{POSTPAID_SETTLEMENT_NOTE}</p>
-                  ) : null}
+                  {settlementLocked ? <p className="mt-2 text-xs text-[var(--oc-muted3)]">{POSTPAID_SETTLEMENT_NOTE}</p> : null}
                 </div>
               ) : null}
-            </div>
-          )}
+            </section>
 
-          <div data-tour="order-details" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 text-sm">
-            <h2 className="font-semibold text-[var(--oc-ink)] mb-4 text-sm">Дэлгэрэнгүй</h2>
-            <dl className="space-y-3">
-              <Row label="Үйлчлүүлэгч">
-                <Link
-                  href={`/dashboard/customers/${order.customer.id}`}
-                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
-                >
-                  {customerLabel(order.customer)}
-                </Link>
-                <div className="text-xs text-[var(--oc-muted3)]">
-                  {order.customer.phone}
-                </div>
-              </Row>
-              <Row label="Машин">
-                <Link
-                  href={`/dashboard/vehicles/${order.vehicle.id}`}
-                  className="text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
-                >
-                  {order.vehicle.make} {order.vehicle.model}
-                </Link>
-                <div className="font-plex-mono text-xs text-[var(--oc-muted3)]">
-                  {order.vehicle.plate}
-                  {order.vehicle.year ? ` · ${order.vehicle.year}` : ""}
-                </div>
-              </Row>
-              {hideBranches ? null : <Row label="Салбар">{order.branch.name}</Row>}
-              {order.categories.length > 0 ? (
-                <Row label="Захиалгаар сонгосон ангилал">
-                  <div className="flex flex-wrap gap-1.5">
-                    {order.categories.map((category) => (
-                      <span
-                        key={category.id}
-                        className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2 py-0.5 text-xs text-violet-200 light:text-violet-800"
-                      >
-                        {category.name}
-                      </span>
-                    ))}
-                  </div>
-                </Row>
-              ) : null}
-              <Row label="Хариуцагч">
-                {order.assignedTo
-                  ? `${order.assignedTo.lastName} ${order.assignedTo.firstName}`
-                  : "—"}
-              </Row>
-              <Row label="Товлосон">
-                {order.scheduledAt
-                  ? order.scheduledAt.toLocaleString("mn-MN", {
-                    year: "numeric",
-                    month: "short",
-                    day: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: false,
-                  })
-                  : "—"}
-              </Row>
-              {order.startedAt ? (
-                <Row label="Эхэлсэн">
-                  {order.startedAt.toLocaleString("mn-MN", { hour12: false })}
-                </Row>
-              ) : null}
-              {order.completedAt ? (
-                <Row label="Дууссан">
-                  {order.completedAt.toLocaleString("mn-MN", { hour12: false })}
-                </Row>
-              ) : null}
-              {order.startedAt ? (
-                <Row label={order.completedAt ? "Нийт үргэлжилсэн" : "Үргэлжилж байна"}>
-                  {formatDuration(
-                    Math.max(
-                      0,
-                      Math.round(
-                        ((order.completedAt ?? new Date()).getTime() - order.startedAt.getTime()) / 60000,
-                      ),
-                    ),
-                  )}
-                </Row>
-              ) : null}
-              <div className="pt-2 border-t border-[var(--oc-line)]">
-                <IntakeRecord
-                  notes={order.intakeNotes}
-                  photos={order.intakePhotos}
-                  signaturePath={order.intakeSignaturePath}
-                  mileageKm={order.intakeMileageKm}
-                  checklist={parseChecklistSnapshot(order.intakeChecklist)}
-                  recordedAtLabel={
-                    order.intakeRecordedAt
-                      ? order.intakeRecordedAt.toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar", hour12: false })
-                      : null
-                  }
-                  recordedBy={
-                    order.intakeRecordedBy
-                      ? [order.intakeRecordedBy.lastName, order.intakeRecordedBy.firstName].filter(Boolean).join(" ")
-                      : null
-                  }
-                />
+            <section data-tour="order-details" className={`${CARD} flex flex-col px-[22px] py-5`}>
+              <div className="flex items-center gap-2.5 pb-1.5">
+                <h2 className="flex-1 text-base font-semibold text-[var(--oc-ink)]">Дэлгэрэнгүй</h2>
+                {canOpenEditForm ? (
+                  <a
+                    href="#order-edit-form"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--oc-line)] px-2.5 text-[13px] text-[var(--oc-ink)] transition-colors hover:border-[var(--oc-muted4)]"
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                      <path d="M4 20h4L19 9l-4-4L4 16z" />
+                    </svg>
+                    Засах
+                  </a>
+                ) : null}
               </div>
-              {order.notes ? (
-                <div className="pt-2 border-t border-[var(--oc-line)]">
-                  <div className="text-[var(--oc-muted3)] text-xs mb-1">Тэмдэглэл</div>
-                  <p className="text-sm text-[var(--oc-ink2)] leading-relaxed whitespace-pre-wrap">
-                    {order.notes}
-                  </p>
-                </div>
-              ) : null}
-            </dl>
-          </div>
-
-          {canDeleteOrder ? (
-            <ConfirmForm
-              action={deleteOrderAction}
-              message={`Засварын хуудас #${order.number}-ыг устгах уу? Энэ үйлдлийг буцаах боломжгүй.`}
-              className="rounded-[10px] border border-red-500/25 bg-[var(--oc-panel)] p-5"
-            >
-              <h2 className="font-semibold mb-2 text-sm text-red-400 light:text-red-600">
-                Аюултай бүс
-              </h2>
-              <p className="text-xs text-[var(--oc-muted3)] mb-4">
-                Засварын хуудсыг устгасны дараа сэргээх боломжгүй.
-              </p>
-              <input type="hidden" name="id" value={order.id} />
-              <Btn type="submit" variant="danger" className="w-full">
-                Засварын хуудсыг устгах
-              </Btn>
-            </ConfirmForm>
-          ) : null}
-        </aside>
+              <dl className="text-sm">
+                <KV label="Үйлчлүүлэгч">
+                  <Link
+                    href={`/dashboard/customers/${order.customer.id}`}
+                    className="font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+                  >
+                    {customerLabel(order.customer)}
+                  </Link>
+                  {order.customer.phone ? <span className="text-xs text-[var(--oc-muted3)]">{order.customer.phone}</span> : null}
+                </KV>
+                <KV label="Машин">
+                  <Link
+                    href={`/dashboard/vehicles/${order.vehicle.id}`}
+                    className="font-medium text-[var(--oc-accent-text)] hover:text-[var(--oc-ink)]"
+                  >
+                    {order.vehicle.make} {order.vehicle.model}
+                    {order.vehicle.year ? ` · ${order.vehicle.year}` : ""}
+                  </Link>
+                  <span className="font-plex-mono text-xs text-[var(--oc-muted3)]">
+                    {order.vehicle.plate ?? ""}
+                    {order.vehicle.vin ? `${order.vehicle.plate ? " · " : ""}VIN ${order.vehicle.vin}` : ""}
+                  </span>
+                </KV>
+                <KV label="Мастер">
+                  {assigneeName ? (
+                    <span className="flex items-center gap-2">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] text-[10px] font-semibold text-[var(--oc-panel)]">
+                        {assigneeInitials}
+                      </span>
+                      {assigneeName}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </KV>
+                {hideBranches ? null : <KV label="Салбар">{order.branch.name}</KV>}
+                {order.categories.length > 0 ? (
+                  <KV label="Ангилал">
+                    <span className="flex flex-wrap gap-1.5">
+                      {order.categories.map((category) => (
+                        <span
+                          key={category.id}
+                          className="rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-2 py-0.5 text-xs text-[var(--oc-ink2)]"
+                        >
+                          {category.name}
+                        </span>
+                      ))}
+                    </span>
+                  </KV>
+                ) : null}
+                <KV label="Товлосон">
+                  <span className="font-plex-mono text-[13px]">{order.scheduledAt ? fmtDate(order.scheduledAt) : "—"}</span>
+                </KV>
+                {order.startedAt ? (
+                  <KV label="Эхэлсэн">
+                    <span className="font-plex-mono text-[13px]">{fmtDate(order.startedAt)}</span>
+                  </KV>
+                ) : null}
+                {order.completedAt ? (
+                  <KV label="Дууссан">
+                    <span className="font-plex-mono text-[13px]">{fmtDate(order.completedAt)}</span>
+                  </KV>
+                ) : null}
+                {elapsedMinutes != null ? (
+                  <KV label={order.completedAt ? "Нийт хугацаа" : "Үргэлжилж байна"}>{formatDuration(elapsedMinutes)}</KV>
+                ) : null}
+              </dl>
+            </section>
+          </aside>
+        </div>
       </div>
     </div>
   );
 }
 
-function Row({
-  label,
+const CARD = "rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)]";
+const HEAD_BTN =
+  "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] px-3.5 text-sm text-[var(--oc-ink)] transition-colors hover:border-[var(--oc-muted4)]";
+
+function KV({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 border-t border-[var(--oc-line2)] py-[11px]">
+      <dt className="w-24 shrink-0 pt-px text-[13px] text-[var(--oc-muted3)]">{label}</dt>
+      <dd className="flex min-w-0 flex-1 flex-col gap-0.5 text-[var(--oc-ink)]">{children}</dd>
+    </div>
+  );
+}
+
+const EVENT_DOT = {
+  ok: "bg-[var(--oc-ok)]",
+  accent: "bg-[var(--oc-accent)]",
+  ink: "bg-[var(--oc-ink)]",
+  muted: "bg-[var(--oc-muted4)]",
+} as const;
+
+function TimelineEvent({
+  tone,
+  title,
+  meta,
+  time,
   children,
 }: {
-  label: string;
-  children: React.ReactNode;
+  tone: keyof typeof EVENT_DOT;
+  title: string;
+  meta?: string | null;
+  time?: string | null;
+  children?: React.ReactNode;
 }) {
   return (
-    <div>
-      <dt className="text-xs text-[var(--oc-muted3)]">{label}</dt>
-      <dd className="mt-0.5 text-[var(--oc-ink2)]">{children}</dd>
-    </div>
+    <li className="relative flex gap-3 pb-4 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-3.5 [&:not(:last-child)]:before:bottom-0 [&:not(:last-child)]:before:left-1 [&:not(:last-child)]:before:w-0.5 [&:not(:last-child)]:before:bg-[var(--oc-line2)] [&:not(:last-child)]:before:content-['']">
+      <i aria-hidden="true" className={`relative z-[1] mt-[5px] h-2.5 w-2.5 shrink-0 rounded-full ${EVENT_DOT[tone]}`} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="text-sm text-[var(--oc-ink)]">
+          <b className="font-semibold">{title}</b>
+          {meta ? <span className="text-[var(--oc-ink2)]"> · {meta}</span> : null}
+        </span>
+        {children}
+        {time ? <span className="font-plex-mono text-xs text-[var(--oc-muted3)]">{time}</span> : null}
+      </div>
+    </li>
   );
 }
 

@@ -62,7 +62,8 @@ test("own-scope editors (mechanics) cannot cancel the whole order and get a comp
   const page = read("app/dashboard/orders/[id]/page.tsx");
   assert.match(page, /const fullOrderEditor = orderEditScope\(user\) === "branch";/);
   assert.match(page, /\.filter\(\(t\) => t !== "CANCELLED"\)/);
-  assert.match(page, /\{isEditable && canEditOrder && fullOrderEditor \? \(/);
+  assert.match(page, /const canOpenEditForm = isEditable && canEditOrder && fullOrderEditor;/);
+  assert.match(page, /\{canOpenEditForm \? \(/);
   assert.match(page, /order-first lg:order-none/);
 });
 

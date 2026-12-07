@@ -103,8 +103,6 @@ export function OrderFormHeaderSubmit({ children }: { children: ReactNode }) {
   );
 }
 
-const FIELD_MW = "max-w-xs";
-
 function toLocalDatetimeInput(d: Date | null): string {
   if (!d) return "";
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -531,7 +529,7 @@ export function OrderForm({
       .join(" · ") || undefined;
   // Засах горим нь засварын хуудасны дэлгэрэнгүйн нарийн (2/3) баганад байрладаг тул
   // цөөн багана + бүтэн өргөнтэй талбар — утас, машины дугаар таслагдахгүй.
-  const fieldMw = isEdit ? "w-full" : FIELD_MW;
+  const fieldMw = "w-full";
   const gridClass = isEdit
     ? "grid gap-3.5 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3"
     : "grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:grid-rows-[auto_auto_1fr]";
@@ -547,11 +545,15 @@ export function OrderForm({
     onCustomerChange(c.id);
   }
 
-  return (
-    <form id={ORDER_FORM_ID} action={formAction} onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-      {appointmentId && !isEdit ? (
-        <input type="hidden" name="appointmentId" value={appointmentId} />
-      ) : null}
+  const submitDisabled = pending || intakeBusy || vehicleRegistering || customerRegistering;
+  const selectedCustomer = customerById.get(customerId);
+  const selectedTech = technicians.find((t) => t.id === effectiveAssignedToId);
+  const selectedBranch = branches.find((b) => b.id === branchId);
+
+  // ---- Талбарууд (засах ба шинэ горимд хоёуланд нь) ----
+  const banners = (
+    <>
+      {appointmentId && !isEdit ? <input type="hidden" name="appointmentId" value={appointmentId} /> : null}
       {next && !isEdit ? <input type="hidden" name="next" value={next} /> : null}
       {state?.ok ? (
         <div className="bg-[var(--oc-ok)]/10 border border-[var(--oc-ok)]/25 rounded-lg px-3 py-2 text-sm text-[var(--oc-ok)]">
@@ -559,378 +561,566 @@ export function OrderForm({
         </div>
       ) : null}
       <FormError message={state?.message && !state.ok ? state.message : undefined} />
+    </>
+  );
 
-      {/* Тухайн өдрийн бодит хуваарь — календарын Өдөр харагдацтай адил
-          дээд хэсэгт, бүтэн өргөнөөр. ЗӨВХӨН шинэ захиалга үүсгэхэд: тэнд
-          цагаа сонгож байгаа тул өдрийн ачаалал хэрэгтэй. Захиалгын
-          дэлгэрэнгүй хуудсан дахь засах маягтад харуулахгүй — тэр хуудас
-          аль хэдийн товлогдсон нэг захиалгын тухай бөгөөд хуудсыг
-          уртасгахаас өөр зүйл нэмэхгүй (хэрэглэгчийн шийдвэр). */}
-      {!isEdit && !simplified && branchId && scheduledDateKey && preview ? (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-[var(--oc-ink2)]">Өдрийн хуваарь</span>
-          <SchedulePreviewGrid
-            rows={preview.rows}
-            axisStartMs={preview.axisStartMs}
-            axisEndMs={preview.axisEndMs}
-            ghost={ghost}
-          />
-        </div>
-      ) : null}
-
-      {bookingCategories.length > 0 ? (
-        <div className="rounded-lg border border-violet-500/25 bg-violet-500/[0.07] px-4 py-3 max-w-3xl">
-          <div className="text-xs font-medium text-violet-200 light:text-violet-800">
-            Захиалгаар сонгосон ангилал
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {bookingCategories.map((category) => (
-              <span
-                key={category.id}
-                className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-xs text-violet-100 light:text-violet-800"
-              >
-                {category.name}
-              </span>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-[var(--oc-muted3)]">
-            Энэ нь хэрэглэгчийн хүсэлтийн ангилал. Бодит ажил, сэлбэг, оношилгоог доороос нэмж өөрчилнө үү.
-          </p>
-        </div>
-      ) : null}
-
-      <div className={gridClass}>
-        {hideBranches ? (
-          <input type="hidden" name="branchId" value={branchId} />
-        ) : (
-          <Field label="Салбар" required htmlFor="branchId" error={fe.branchId} className={fieldMw}>
-            <Select
-              id="branchId"
-              name="branchId"
-              required
-              value={branchId}
-              onChange={onBranchChange}
-              error={fe.branchId}
-              options={branches.map((b) => ({ value: b.id, label: b.name }))}
-              disabled={branches.length <= 1}
-            />
-          </Field>
-        )}
-
-        {soleTechnician ? (
-          <input type="hidden" name="assignedToId" value={soleTechnician.id} />
-        ) : (
-        <Field
-          label="Хариуцах мастер"
-          tour="new-order-assignee"
-          required={requireAssignee}
-          htmlFor="assignedToId"
-          hint={assigneeHint}
-          error={fe.assignedToId}
-          className={fieldMw}
-        >
-          <Select
-            id="assignedToId"
-            name="assignedToId"
-            required={requireAssignee}
-            value={assignedToId}
-            onChange={(v) => {
-              setAssignedToId(v);
-              if (v) clearFieldError("assignedToId");
-            }}
-            error={fe.assignedToId}
-            clearable
-            clearLabel="Мастерыг цэвэрлэх"
-            searchable
-            searchPlaceholder="Нэрээр хайх…"
-            options={filteredTechnicians.map((t) => ({
-              value: t.id,
-              label: `${t.lastName} ${t.firstName}`,
-            }))}
-          />
-        </Field>
-        )}
-
-        <Field
-          label="Машин"
-          tour="new-order-vehicle"
-          required
-          htmlFor="vehicleId"
-          hint={
-            vehicleRegistering
-              ? "Машин бүртгэж байна…"
-              : selectedVehicle && !selectedVehicle.customerId
-                ? "Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно"
-                : selectedVehicleIsOrg
-                  ? "Эзэмшигч: байгууллага"
-                  : !customerId
-                    ? "Сонгоход эзэмшигч автоматаар бичигдэнэ"
-                    : filteredVehicles.length === 0
-                      ? "Машин бүртгэгдээгүй — дугаараа бичиж бүртгэнэ"
-                      : undefined
-          }
-          error={vehicleRegisterError ?? fe.vehicleId}
-          className={fieldMw}
-        >
-          <div className="flex gap-2">
-            <div className="flex-1 min-w-0">
-              <Select
-                id="vehicleId"
-                name="vehicleId"
-                required
-                value={vehicleId}
-                onChange={(v) => {
-                  setVehicleRegisterError(null);
-                  onVehicleChange(v);
-                }}
-                error={vehicleRegisterError ?? fe.vehicleId}
-                clearable
-                clearLabel="Машиныг цэвэрлэх"
-                wrapSelected
-                searchable
-                searchPlaceholder="Дугаар, марк, эзэмшигчээр хайх…"
-                disabled={vehicleRegistering}
-                creatable={{
-                  getLabel: vehicleCreateRow,
-                  onCreate: (q) => void registerVehicle(normalizePlate(q)),
-                }}
-                options={filteredVehicles.map((v) => {
-                  const owner = v.customerId
-                    ? customerById.get(v.customerId)
-                    : null;
-                  const base =
-                    !customerId && owner
-                      ? `${v.make} ${v.model} · ${customerDisplay(owner).primary}`
-                      : `${v.make} ${v.model}`;
-                  const org = vehicleIsOrg(v) ? `${base} · Байгууллага` : base;
-                  const hint = !v.customerId
-                    ? `${org} · Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно`
-                    : v.isAccountVehicle
-                      ? `${org} · Хэрэглэгчийн бүртгэлээс — энэ хуудастай холбоно`
-                      : v.isPostpaid
-                        ? `${org} · Дараа төлбөрт`
-                        : org;
-                  return {
-                    value: v.id,
-                    // Дугааргүй машиныг VIN-ээр нь ялгаж харуулна/хайна.
-                    label: plateLabel(v.plate, v.vin),
-                    hint,
-                  };
-                })}
-              />
-            </div>
-          </div>
-        </Field>
-
-        <Field
-          label="Үйлчлүүлэгч"
-          tour="new-order-customer"
-          required
-          htmlFor="customerId"
-          hint={customerRegistering ? "Үйлчлүүлэгч бүртгэж байна…" : customerHint}
-          error={customerRegisterError ?? fe.customerId}
-          className={fieldMw}
-        >
-              <Select
-                id="customerId"
-                name="customerId"
-                required
-                value={customerId}
-                onChange={(v) => {
-                  setCustomerRegisterError(null);
-                  onCustomerChange(v);
-                }}
-                error={customerRegisterError ?? fe.customerId}
-                disabled={customerRegistering}
-                creatable={{
-                  getLabel: customerCreateRow,
-                  onCreate: (q) => void registerCustomer(q),
-                }}
-                clearable
-                clearLabel="Үйлчлүүлэгчийг цэвэрлэх"
-                wrapSelected
-                searchable
-                searchPlaceholder="Нэр, утас, регистрээр хайх…"
-                placeholder={
-                  customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —"
-                }
-                options={customers.map((c) => {
-                  const d = customerDisplay(c);
-                  return {
-                    value: c.id,
-                    label: d.primary,
-                    hint: customerPickerHint(c, d.isOrganization ? d.secondary : null),
-                  };
-                })}
-              />
-        </Field>
-        {vehicleDetails ? (
-          // Дугаараар мэдээлэл олдоогүй — марк/загвараа оруулаад бүртгэнэ.
-          // Enter нь бүх захиалгыг биш, зөвхөн машиныг бүртгэнэ (UI/UX аудит Z-08).
-          <div
-            role="group"
-            aria-labelledby="vehicle-details-title"
-            className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl"
-          >
-            <p id="vehicle-details-title" className="text-xs text-[var(--oc-muted3)]">
-              <span className="font-plex-mono font-semibold text-[var(--oc-ink)]">{vehicleDetails.plate}</span>{" "}
-              · {vehicleDetails.reason}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                aria-label="Марк"
-                value={detailMake}
-                onChange={(e) => setDetailMake(e.target.value)}
-                onKeyDown={onVehicleDetailsKeyDown}
-                placeholder="Марк (Toyota)"
-                autoFocus
-                className="auth-input max-w-[10rem]"
-              />
-              <input
-                aria-label="Загвар"
-                value={detailModel}
-                onChange={(e) => setDetailModel(e.target.value)}
-                onKeyDown={onVehicleDetailsKeyDown}
-                placeholder="Загвар (Prius)"
-                className="auth-input max-w-[10rem]"
-              />
-              <Btn
-                type="button"
-                disabled={vehicleRegistering || !detailMake.trim() || !detailModel.trim()}
-                onClick={submitVehicleDetails}
-              >
-                {vehicleRegistering ? "Бүртгэж байна…" : "Бүртгэх"}
-              </Btn>
-              <Btn type="button" variant="ghost" onClick={() => setVehicleDetails(null)}>
-                Болих
-              </Btn>
-            </div>
-          </div>
-        ) : null}
-
-        <Field
-          label="Товлосон огноо"
-          tour="new-order-schedule"
-          htmlFor="scheduledAt"
-          hint="заавал биш"
-          error={fe.scheduledAt}
-          className={fieldMw}
-        >
-          <DatePicker
-            key={autoScheduledAt ? "seeded" : "empty"}
-            id="scheduledAt"
-            name="scheduledAt"
-            withTime
-            min={todayStr()}
-            defaultValue={toLocalDatetimeInput(autoScheduledAt)}
-            onChange={(v) => setScheduledAtLocal(v)}
-            error={Boolean(fe.scheduledAt)}
-          />
-        </Field>
-
-        {!isEdit && !appointmentId && !simplified ? (
-          // Цаг захиалгаас үүссэн бол хугацааны тооцоолол автоматаар удамшина
-          // (D-041 маягийн зарчим) — энд зөвхөн шууд ирсэн (walk-in) захиалгад
-          // л ойролцоо хугацааг гараар оруулна. Хадгалагдсаны дараа энэ утга
-          // өөрчлөгддөггүй (immutable анхны тооцоолол), тул засах маягтад алга.
-          <Field
-            label="Ойролцоо хугацаа"
-            htmlFor="durationHours"
-            hint="заавал биш"
-            error={fe.durationMinutes}
-            className={fieldMw}
-          >
-            <DurationHmInput
-              id="durationHours"
-              defaultMinutes={null}
-              values={durationValues}
-              onValuesChange={setDurationValues}
-              invalid={Boolean(fe.durationMinutes)}
-              onChange={setDurationMinutes}
-            />
-          </Field>
-        ) : null}
-
-        <Field label="Тэмдэглэл" htmlFor="notes" hint="заавал биш" error={fe.notes} className={notesClass}>
-          <textarea
-            id="notes"
-            name="notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="auth-input resize-y"
-            placeholder="Гомдол, тусгай хүсэлт..."
-          />
-        </Field>
-
-        {/* Хүлээн авах: xl дээр үйлчлүүлэгч/машины доор 2 мөр эзэлнэ (зүүн талд
-            огноо/хугацаа, тэмдэглэл); бусад өргөнд талбаруудын доор бүтэн мөр. */}
-        {/* Энгийн (FREE) горимд ч заавал бөглөх зүйлтэй бол харуулна. */}
-        {!isEdit && (!simplified || hasIntakeRequirements(intakeRules) || intakeRules.checklist.length > 0) ? (
-          <IntakeSection
-            error={fe.intake}
-            rules={intakeRules}
-            onBusyChange={setIntakeBusy}
-            className="sm:col-span-2 lg:col-span-3 xl:col-span-2 xl:col-start-3 xl:row-start-2 xl:row-span-2"
-          />
-        ) : null}
+  // Тухайн өдрийн бодит хуваарь — ЗӨВХӨН шинэ захиалга үүсгэхэд (цагаа сонгож
+  // байгаа тул өдрийн ачаалал хэрэгтэй). Засах маягтад харуулахгүй (хэрэглэгчийн шийдвэр).
+  const schedulePreview =
+    !isEdit && !simplified && branchId && scheduledDateKey && preview ? (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-[var(--oc-ink2)]">Өдрийн хуваарь</span>
+        <SchedulePreviewGrid
+          rows={preview.rows}
+          axisStartMs={preview.axisStartMs}
+          axisEndMs={preview.axisEndMs}
+          ghost={ghost}
+        />
       </div>
+    ) : null;
 
-      <fieldset data-tour="new-order-payment" className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl">
-        <legend className="px-1 text-xs font-medium text-[var(--oc-ink2)]">Төлбөрийн нөхцөл</legend>
-        <input type="hidden" name="isPostpaidField" value="1" />
-        <input type="hidden" name="isInternalField" value="1" />
-        {isPostpaid ? <input type="hidden" name="isPostpaid" value="on" /> : null}
-        {isInternal ? <input type="hidden" name="isInternal" value="on" /> : null}
-        <div className="mt-1 flex flex-wrap gap-2">
-          {PAYMENT_MODES.map((m) => {
-            const checked = paymentMode === m.value;
-            const disabled = m.value === "internal" && internalBlocked;
-            return (
-              <label
-                key={m.value}
-                // has-[:focus-visible] — sr-only radio-ийн гарын focus-ыг chip дээр харуулна (WCAG 2.4.7, аудит Z-19).
-                className={`inline-flex min-h-8 items-center rounded-md border px-2.5 py-1.5 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
-                  disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
-                } ${
-                  checked
-                    ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.08] text-[var(--oc-accent-text)]"
-                    : "border-[var(--oc-line)] text-[var(--oc-muted2)]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMode"
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={() => setPaymentMode(m.value)}
-                  className="sr-only"
-                />
-                {m.label}
-              </label>
-            );
-          })}
+  const bookingCategoriesBox =
+    bookingCategories.length > 0 ? (
+      <div className="rounded-lg border border-violet-500/25 bg-violet-500/[0.07] px-4 py-3 max-w-3xl">
+        <div className="text-xs font-medium text-violet-200 light:text-violet-800">Захиалгаар сонгосон ангилал</div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {bookingCategories.map((category) => (
+            <span
+              key={category.id}
+              className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-xs text-violet-100 light:text-violet-800"
+            >
+              {category.name}
+            </span>
+          ))}
         </div>
         <p className="mt-2 text-xs text-[var(--oc-muted3)]">
-          {PAYMENT_MODES.find((m) => m.value === paymentMode)?.hint}
+          Энэ нь хэрэглэгчийн хүсэлтийн ангилал. Бодит ажил, сэлбэг, оношилгоог доороос нэмж өөрчилнө үү.
         </p>
-        {internalBlocked ? (
-          <p className="mt-1 text-xs text-[var(--oc-muted3)]">{INTERNAL_BLOCKED_BY_PAYMENTS_HINT}</p>
-        ) : null}
-      </fieldset>
+      </div>
+    ) : null;
 
-      <div className="flex gap-2 pt-3 border-t border-[var(--oc-line2)]">
-        <BtnLink href={backHref} variant="ghost">
-          ← Буцах
-        </BtnLink>
+  const branchField = hideBranches ? (
+    <input type="hidden" name="branchId" value={branchId} />
+  ) : (
+    <Field label="Салбар" required htmlFor="branchId" error={fe.branchId} className={fieldMw}>
+      <Select
+        id="branchId"
+        name="branchId"
+        required
+        value={branchId}
+        onChange={onBranchChange}
+        error={fe.branchId}
+        options={branches.map((b) => ({ value: b.id, label: b.name }))}
+        disabled={branches.length <= 1}
+      />
+    </Field>
+  );
+
+  const assigneeField = soleTechnician ? (
+    <input type="hidden" name="assignedToId" value={soleTechnician.id} />
+  ) : (
+    <Field
+      label="Хариуцах мастер"
+      tour="new-order-assignee"
+      required={requireAssignee}
+      htmlFor="assignedToId"
+      hint={assigneeHint}
+      error={fe.assignedToId}
+      className={fieldMw}
+    >
+      <Select
+        id="assignedToId"
+        name="assignedToId"
+        required={requireAssignee}
+        value={assignedToId}
+        onChange={(v) => {
+          setAssignedToId(v);
+          if (v) clearFieldError("assignedToId");
+        }}
+        error={fe.assignedToId}
+        clearable
+        clearLabel="Мастерыг цэвэрлэх"
+        searchable
+        searchPlaceholder="Нэрээр хайх…"
+        options={filteredTechnicians.map((t) => ({
+          value: t.id,
+          label: `${t.lastName} ${t.firstName}`,
+        }))}
+      />
+    </Field>
+  );
+
+  const vehicleField = (
+    <Field
+      label="Машин"
+      tour="new-order-vehicle"
+      required
+      htmlFor="vehicleId"
+      hint={
+        vehicleRegistering
+          ? "Машин бүртгэж байна…"
+          : selectedVehicle && !selectedVehicle.customerId
+            ? "Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно"
+            : selectedVehicleIsOrg
+              ? "Эзэмшигч: байгууллага"
+              : !customerId
+                ? "Дугаар, марк, эзэмшигчээр хайна. Сонгоход эзэмшигч автоматаар бичигдэнэ"
+                : filteredVehicles.length === 0
+                  ? "Машин бүртгэгдээгүй — дугаараа бичиж бүртгэнэ"
+                  : undefined
+      }
+      error={vehicleRegisterError ?? fe.vehicleId}
+      className={fieldMw}
+    >
+      <div className="flex gap-2">
+        <div className="flex-1 min-w-0">
+          <Select
+            id="vehicleId"
+            name="vehicleId"
+            required
+            value={vehicleId}
+            onChange={(v) => {
+              setVehicleRegisterError(null);
+              onVehicleChange(v);
+            }}
+            error={vehicleRegisterError ?? fe.vehicleId}
+            clearable
+            clearLabel="Машиныг цэвэрлэх"
+            wrapSelected
+            searchable
+            searchPlaceholder="Дугаар, марк, эзэмшигчээр хайх…"
+            disabled={vehicleRegistering}
+            creatable={{
+              getLabel: vehicleCreateRow,
+              onCreate: (q) => void registerVehicle(normalizePlate(q)),
+            }}
+            options={filteredVehicles.map((v) => {
+              const owner = v.customerId ? customerById.get(v.customerId) : null;
+              const base =
+                !customerId && owner
+                  ? `${v.make} ${v.model} · ${customerDisplay(owner).primary}`
+                  : `${v.make} ${v.model}`;
+              const org = vehicleIsOrg(v) ? `${base} · Байгууллага` : base;
+              const hint = !v.customerId
+                ? `${org} · Эзэмшигчгүй — сонгосон үйлчлүүлэгчид холбогдоно`
+                : v.isAccountVehicle
+                  ? `${org} · Хэрэглэгчийн бүртгэлээс — энэ хуудастай холбоно`
+                  : v.isPostpaid
+                    ? `${org} · Дараа төлбөрт`
+                    : org;
+              return {
+                value: v.id,
+                // Дугааргүй машиныг VIN-ээр нь ялгаж харуулна/хайна.
+                label: plateLabel(v.plate, v.vin),
+                hint,
+              };
+            })}
+          />
+        </div>
+      </div>
+    </Field>
+  );
+
+  const customerField = (
+    <Field
+      label="Үйлчлүүлэгч"
+      tour="new-order-customer"
+      required
+      htmlFor="customerId"
+      hint={customerRegistering ? "Үйлчлүүлэгч бүртгэж байна…" : customerHint}
+      error={customerRegisterError ?? fe.customerId}
+      className={fieldMw}
+    >
+      <Select
+        id="customerId"
+        name="customerId"
+        required
+        value={customerId}
+        onChange={(v) => {
+          setCustomerRegisterError(null);
+          onCustomerChange(v);
+        }}
+        error={customerRegisterError ?? fe.customerId}
+        disabled={customerRegistering}
+        creatable={{
+          getLabel: customerCreateRow,
+          onCreate: (q) => void registerCustomer(q),
+        }}
+        clearable
+        clearLabel="Үйлчлүүлэгчийг цэвэрлэх"
+        wrapSelected
+        searchable
+        searchPlaceholder="Нэр, утас, регистрээр хайх…"
+        placeholder={customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —"}
+        options={customers.map((c) => {
+          const d = customerDisplay(c);
+          return {
+            value: c.id,
+            label: d.primary,
+            hint: customerPickerHint(c, d.isOrganization ? d.secondary : null),
+          };
+        })}
+      />
+    </Field>
+  );
+
+  // Дугаараар мэдээлэл олдоогүй — марк/загвараа оруулаад бүртгэнэ.
+  // Enter нь бүх захиалгыг биш, зөвхөн машиныг бүртгэнэ (UI/UX аудит Z-08).
+  const vehicleDetailsBox = vehicleDetails ? (
+    <div
+      role="group"
+      aria-labelledby="vehicle-details-title"
+      className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl"
+    >
+      <p id="vehicle-details-title" className="text-xs text-[var(--oc-muted3)]">
+        <span className="font-plex-mono font-semibold text-[var(--oc-ink)]">{vehicleDetails.plate}</span> ·{" "}
+        {vehicleDetails.reason}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          aria-label="Марк"
+          value={detailMake}
+          onChange={(e) => setDetailMake(e.target.value)}
+          onKeyDown={onVehicleDetailsKeyDown}
+          placeholder="Марк (Toyota)"
+          autoFocus
+          className="auth-input max-w-[10rem]"
+        />
+        <input
+          aria-label="Загвар"
+          value={detailModel}
+          onChange={(e) => setDetailModel(e.target.value)}
+          onKeyDown={onVehicleDetailsKeyDown}
+          placeholder="Загвар (Prius)"
+          className="auth-input max-w-[10rem]"
+        />
         <Btn
-          id={ORDER_SUBMIT_ID}
-          type="submit"
-          disabled={pending || intakeBusy || vehicleRegistering || customerRegistering}
+          type="button"
+          disabled={vehicleRegistering || !detailMake.trim() || !detailModel.trim()}
+          onClick={submitVehicleDetails}
         >
-          {pending ? (isEdit ? "Хадгалж байна…" : "Үүсгэж байна…") : isEdit ? "Хадгалах" : "Засварын хуудас үүсгэх"}
+          {vehicleRegistering ? "Бүртгэж байна…" : "Бүртгэх"}
+        </Btn>
+        <Btn type="button" variant="ghost" onClick={() => setVehicleDetails(null)}>
+          Болих
         </Btn>
       </div>
+    </div>
+  ) : null;
+
+  const scheduledField = (
+    <Field
+      label="Товлосон огноо"
+      tour="new-order-schedule"
+      htmlFor="scheduledAt"
+      hint="заавал биш"
+      error={fe.scheduledAt}
+      className={fieldMw}
+    >
+      <DatePicker
+        key={autoScheduledAt ? "seeded" : "empty"}
+        id="scheduledAt"
+        name="scheduledAt"
+        withTime
+        min={todayStr()}
+        defaultValue={toLocalDatetimeInput(autoScheduledAt)}
+        onChange={(v) => setScheduledAtLocal(v)}
+        error={Boolean(fe.scheduledAt)}
+      />
+    </Field>
+  );
+
+  // Цаг захиалгаас үүссэн бол хугацааны тооцоолол автоматаар удамшина — энд зөвхөн
+  // шууд ирсэн (walk-in) захиалгад ойролцоо хугацааг гараар оруулна (immutable анхны тооцоолол).
+  const durationField =
+    !isEdit && !appointmentId && !simplified ? (
+      <Field
+        label="Ойролцоо хугацаа"
+        htmlFor="durationHours"
+        hint="заавал биш"
+        error={fe.durationMinutes}
+        className={fieldMw}
+      >
+        <DurationHmInput
+          id="durationHours"
+          defaultMinutes={null}
+          values={durationValues}
+          onValuesChange={setDurationValues}
+          invalid={Boolean(fe.durationMinutes)}
+          onChange={setDurationMinutes}
+        />
+      </Field>
+    ) : null;
+
+  const notesInput = (
+    <textarea
+      id="notes"
+      name="notes"
+      rows={isEdit ? 2 : 3}
+      value={notes}
+      onChange={(e) => setNotes(e.target.value)}
+      className="auth-input resize-y"
+      placeholder={isEdit ? "Гомдол, тусгай хүсэлт..." : "Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлт…"}
+      aria-label={isEdit ? undefined : "Гомдол, хүсэлт"}
+    />
+  );
+
+  // Энгийн (FREE) горимд ч заавал бөглөх зүйлтэй бол харуулна.
+  const showIntake = !isEdit && (!simplified || hasIntakeRequirements(intakeRules) || intakeRules.checklist.length > 0);
+
+  const paymentHidden = (
+    <>
+      <input type="hidden" name="isPostpaidField" value="1" />
+      <input type="hidden" name="isInternalField" value="1" />
+      {isPostpaid ? <input type="hidden" name="isPostpaid" value="on" /> : null}
+      {isInternal ? <input type="hidden" name="isInternal" value="on" /> : null}
+    </>
+  );
+
+  const submitButton = (
+    <Btn id={ORDER_SUBMIT_ID} type="submit" disabled={submitDisabled}>
+      {pending ? (isEdit ? "Хадгалж байна…" : "Үүсгэж байна…") : isEdit ? "Хадгалах" : "Засварын хуудас үүсгэх"}
+    </Btn>
+  );
+
+  if (isEdit) {
+    return (
+      <form id={ORDER_FORM_ID} action={formAction} onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+        {banners}
+        {bookingCategoriesBox}
+        <div className={gridClass}>
+          {branchField}
+          {assigneeField}
+          {vehicleField}
+          {customerField}
+          {vehicleDetailsBox}
+          {scheduledField}
+          <Field label="Тэмдэглэл" htmlFor="notes" hint="заавал биш" error={fe.notes} className={notesClass}>
+            {notesInput}
+          </Field>
+        </div>
+
+        <fieldset className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3 max-w-2xl">
+          <legend className="px-1 text-xs font-medium text-[var(--oc-ink2)]">Төлбөрийн нөхцөл</legend>
+          {paymentHidden}
+          <div className="mt-1 flex flex-wrap gap-2">
+            {PAYMENT_MODES.map((m) => {
+              const checked = paymentMode === m.value;
+              const disabled = m.value === "internal" && internalBlocked;
+              return (
+                <label
+                  key={m.value}
+                  // has-[:focus-visible] — sr-only radio-ийн гарын focus-ыг chip дээр харуулна (WCAG 2.4.7, аудит Z-19).
+                  className={`inline-flex min-h-8 items-center rounded-md border px-2.5 py-1.5 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
+                    disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+                  } ${
+                    checked
+                      ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.08] text-[var(--oc-accent-text)]"
+                      : "border-[var(--oc-line)] text-[var(--oc-muted2)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMode"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() => setPaymentMode(m.value)}
+                    className="sr-only"
+                  />
+                  {m.label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-[var(--oc-muted3)]">{PAYMENT_MODES.find((m) => m.value === paymentMode)?.hint}</p>
+          {internalBlocked ? (
+            <p className="mt-1 text-xs text-[var(--oc-muted3)]">{INTERNAL_BLOCKED_BY_PAYMENTS_HINT}</p>
+          ) : null}
+        </fieldset>
+
+        <div className="flex gap-2 pt-3 border-t border-[var(--oc-line2)]">
+          <BtnLink href={backHref} variant="ghost">
+            ← Буцах
+          </BtnLink>
+          {submitButton}
+        </div>
+      </form>
+    );
+  }
+
+  // ---- Шинэ засварын хуудас: дугаарласан картууд + баруун талын хураангуй ----
+  const scheduledLabel = (() => {
+    if (!scheduledAtLocal) return "—";
+    const start = new Date(scheduledAtLocal);
+    if (!Number.isFinite(start.getTime())) return "—";
+    const hm = (d: Date) => d.toTimeString().slice(0, 5);
+    const sameDay = scheduledAtLocal.slice(0, 10) === toLocalDatetimeInput(new Date()).slice(0, 10);
+    const day = sameDay ? "Өнөөдөр" : scheduledAtLocal.slice(0, 10).replaceAll("-", ".");
+    const end = durationMinutes && durationMinutes > 0 ? new Date(start.getTime() + durationMinutes * 60000) : null;
+    return `${day} ${hm(start)}${end ? `–${hm(end)}` : ""}`;
+  })();
+
+  return (
+    <form
+      id={ORDER_FORM_ID}
+      action={formAction}
+      onSubmit={onSubmit}
+      className="flex flex-wrap items-start gap-5"
+      noValidate
+    >
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+        {banners}
+        {bookingCategoriesBox}
+
+        <section className={NEW_CARD}>
+          <SectionHead n={1} title="Машин, үйлчлүүлэгч" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {vehicleField}
+            {customerField}
+            {vehicleDetailsBox}
+          </div>
+        </section>
+
+        <section className={NEW_CARD}>
+          <SectionHead
+            n={2}
+            title="Мастер ба цаг"
+            aside={hideBranches || !selectedBranch ? null : selectedBranch.name}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {branchField}
+            {assigneeField}
+          </div>
+          {schedulePreview}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {scheduledField}
+            {durationField}
+          </div>
+        </section>
+
+        <section className={NEW_CARD}>
+          <SectionHead n={3} title="Гомдол, хүсэлт" aside="заавал биш" />
+          <div className="flex flex-col gap-1.5">
+            {notesInput}
+            {fe.notes ? <p className="text-xs text-red-400 light:text-red-600">{fe.notes}</p> : null}
+          </div>
+        </section>
+
+        <section data-tour="new-order-payment" className={NEW_CARD}>
+          <SectionHead n={4} title="Төлбөрийн нөхцөл" />
+          {paymentHidden}
+          <div
+            role="radiogroup"
+            aria-label="Төлбөрийн нөхцөл"
+            className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]"
+          >
+            {PAYMENT_MODES.map((m) => {
+              const checked = paymentMode === m.value;
+              return (
+                <label
+                  key={m.value}
+                  className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
+                    checked
+                      ? "border-2 border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.06] p-[13px]"
+                      : "border-[var(--oc-line)] bg-[var(--oc-panel)] hover:border-[var(--oc-muted4)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMode"
+                    checked={checked}
+                    onChange={() => setPaymentMode(m.value)}
+                    className="sr-only"
+                  />
+                  <b className="flex items-center justify-between text-sm font-semibold text-[var(--oc-ink)]">
+                    {m.label}
+                    {checked ? (
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[var(--oc-accent-text)]">
+                        <path d="M5 12l5 5 9-10" />
+                      </svg>
+                    ) : null}
+                  </b>
+                  <span className="text-xs leading-[17px] text-[var(--oc-muted3)]">{m.hint}</span>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+
+        {showIntake ? (
+          <section className={NEW_CARD}>
+            <IntakeSection error={fe.intake} rules={intakeRules} onBusyChange={setIntakeBusy} card />
+          </section>
+        ) : null}
+      </div>
+
+      <aside className="flex min-w-0 max-w-full flex-[1_1_300px] flex-col gap-3 lg:sticky lg:top-4 lg:max-w-[380px]">
+        <section className="flex flex-col rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
+          <b className="pb-2 text-base font-semibold text-[var(--oc-ink)]">Хураангуй</b>
+          <SummaryRow label="Машин" mono value={selectedVehicle ? plateLabel(selectedVehicle.plate, selectedVehicle.vin) : null} />
+          <SummaryRow label="Үйлчлүүлэгч" value={selectedCustomer ? customerDisplay(selectedCustomer).primary : null} />
+          <SummaryRow
+            label="Мастер"
+            value={selectedTech ? `${selectedTech.lastName} ${selectedTech.firstName}` : null}
+          />
+          <SummaryRow label="Цаг" value={scheduledLabel} />
+          <SummaryRow label="Төлбөр" value={PAYMENT_MODES.find((m) => m.value === paymentMode)?.label ?? null} />
+          {hideBranches ? null : <SummaryRow label="Салбар" value={selectedBranch?.name ?? null} />}
+          <div data-tour="new-order-submit" className="mt-3.5 flex flex-col">
+            <button
+              id={ORDER_SUBMIT_ID}
+              type="submit"
+              disabled={submitDisabled}
+              className="flex h-[50px] items-center justify-center gap-2.5 rounded-xl bg-[var(--oc-accent-fill)] text-[15px] font-semibold text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-fill-hi)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pending ? "Үүсгэж байна…" : "Засварын хуудас үүсгэх"}
+              {pending ? null : (
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              )}
+            </button>
+          </div>
+          <BtnLink href={backHref} variant="ghost" className="mt-2 justify-center">
+            Цуцлах
+          </BtnLink>
+        </section>
+        <div className="flex gap-2.5 rounded-xl bg-[var(--oc-panel2)] p-3.5 text-[13px] leading-[19px] text-[var(--oc-ink2)]">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="mt-px shrink-0">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+          <span>Ажил, сэлбэг, оношилгоог хуудас үүссэний дараа нээгдэх хуудсанд нэмнэ.</span>
+        </div>
+      </aside>
     </form>
+  );
+}
+
+const NEW_CARD = "flex flex-col gap-4 rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-6 py-[22px]";
+
+function SectionHead({ n, title, aside }: { n: number; title: string; aside?: string | null }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] font-plex-mono text-[13px] font-medium text-[var(--oc-panel)]"
+      >
+        {n}
+      </span>
+      <h2 className="flex-1 text-[17px] font-semibold text-[var(--oc-ink)]">{title}</h2>
+      {aside ? <span className="text-xs text-[var(--oc-muted3)]">{aside}</span> : null}
+    </div>
+  );
+}
+
+function SummaryRow({ label, value, mono = false }: { label: string; value: string | null; mono?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3 border-t border-[var(--oc-line2)] py-2.5 text-sm">
+      <span className="text-[var(--oc-muted3)]">{label}</span>
+      <b className={`min-w-0 text-right font-medium text-[var(--oc-ink)] ${mono && value ? "font-plex-mono" : ""}`}>
+        {value || <span className="font-normal text-[var(--oc-muted3)]">—</span>}
+      </b>
+    </div>
   );
 }

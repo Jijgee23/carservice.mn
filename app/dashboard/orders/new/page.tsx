@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { vehicleOwnerIsOrganization } from "@/lib/vehicles/owner-kind";
-import { BtnLink } from "@/app/_components/landing-ops-ui";
 import { requireUser } from "@/lib/auth";
 import { getBranchVisibility } from "@/lib/branch-visibility";
 import { canAssignOrders } from "@/lib/auth/order-access";
@@ -13,7 +12,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { safeNext } from "@/lib/safe-redirect";
-import { OrderForm, OrderFormHeaderSubmit } from "../order-form";
+import { OrderForm } from "../order-form";
 import { NewOrderPageTour } from "./new-order-tour";
 
 export const metadata = {
@@ -211,34 +210,42 @@ export default async function NewOrderPage({
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-full flex-1 flex flex-col min-h-0 w-full">
-      <nav className="flex items-center gap-1.5 text-[13px] text-[var(--oc-muted3)] mb-3">
-        <Link href="/dashboard/orders" className="hover:text-[var(--oc-accent-hi)] transition-colors">
-          Засварын хуудас
-        </Link>
-        <span>/</span>
-        <span className="text-[var(--oc-muted)]">Шинэ засварын хуудас</span>
-      </nav>
-
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">Шинэ засварын хуудас</h1>
-          <p className="text-sm text-[var(--oc-muted3)] mt-1">
-            Засварын хуудасны үндсэн мэдээллийг оруулна уу. Ажил, сэлбэгийн мөрийг дараа нь нэмнэ.
-          </p>
+    <div className="w-full flex-1 min-h-0">
+     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 p-4 sm:px-8 sm:py-6">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-[1_1_360px] flex-col gap-1.5">
+          <nav aria-label="Замчлал" className="text-[13px] text-[var(--oc-muted3)]">
+            <Link href={backTarget} className="transition-colors hover:text-[var(--oc-accent-text)]">
+              Засварын хуудас
+            </Link>{" "}
+            / Шинэ
+          </nav>
+          <h1 className="text-[26px] font-bold tracking-tight text-[var(--oc-ink)] sm:text-[28px]">Шинэ засварын хуудас</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <ol aria-label="Алхам" className="flex flex-wrap items-center gap-2 text-[13px]">
+            <li
+              aria-current="step"
+              className="flex items-center gap-2 rounded-full bg-[var(--oc-ink)] py-1.5 pr-3 pl-1.5 text-[var(--oc-panel)]"
+            >
+              <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[var(--oc-panel)] font-plex-mono text-xs text-[var(--oc-ink)]">
+                1
+              </span>
+              Үндсэн мэдээлэл
+            </li>
+            <li aria-hidden="true" className="h-px w-4 bg-[var(--oc-muted4)]" />
+            <li className="flex items-center gap-2 rounded-full border border-[var(--oc-line)] py-1.5 pr-3 pl-1.5 text-[var(--oc-muted3)]">
+              <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[var(--oc-panel2)] font-plex-mono text-xs">
+                2
+              </span>
+              Ажил, сэлбэг
+            </li>
+          </ol>
           <NewOrderPageTour />
-          <BtnLink href={backTarget} variant="ghost">
-            ← Буцах
-          </BtnLink>
-          <span data-tour="new-order-submit" className="inline-flex">
-            <OrderFormHeaderSubmit>Засварын хуудас үүсгэх</OrderFormHeaderSubmit>
-          </span>
         </div>
       </div>
 
-      <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-4 sm:p-5">
+      <div>
         <OrderForm
           initial={
             initial && {
@@ -283,6 +290,7 @@ export default async function NewOrderPage({
           }}
         />
       </div>
+     </div>
     </div>
   );
 }
