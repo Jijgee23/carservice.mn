@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { TabList, TabPanel, useHashTabs } from "@/app/_components/tabs";
 import {
   type EmployeeActionState,
   createEmployeeAction,
@@ -25,6 +26,15 @@ type Initial = {
   isActive: boolean;
   activeUntil: Date | null;
 };
+
+/** Засах хуудасны таб горим: маягтын 3 хэсэг + маягтаас гадуурх нэмэлт табууд. */
+export type EmployeeExtraTab = { id: string; label: string; badge?: ReactNode; content: ReactNode };
+
+const FORM_TABS = [
+  { id: "profile", label: "Хувийн мэдээлэл", fields: ["lastName", "firstName", "email", "phone"] },
+  { id: "role", label: "Үүрэг, салбар", fields: ["roleId", "branchId", "assignableBranchIds", "activeUntil", "isOwner"] },
+  { id: "access", label: "Хандалт", fields: ["isActive"] },
+] as const;
 
 type Branch = { id: string; name: string; district?: string | null; slotCapacity?: number | null };
 type Role = { id: string; name: string };
@@ -61,6 +71,7 @@ export function EmployeeForm({
   canGrantOwner,
   hideBranches = false,
   singleBranchId = null,
+  tabs,
 }: {
   initial?: Initial;
   branches: Branch[];
@@ -76,7 +87,18 @@ export function EmployeeForm({
   };
   /** Одоогийн нэвтэрсэн хэрэглэгч isOwner эсэх — зөвхөн тэр шинэ админ (isOwner) үүсгэж болно. */
   canGrantOwner?: boolean;
+  /** Өгвөл хэсгүүдийг табаар харуулна (засах хуудас); шинэ ажилтны маягтад өгөхгүй. */
+  tabs?: { extra: EmployeeExtraTab[]; roleLabel?: string };
 }) {
+  const tabbed = Boolean(tabs);
+  const uid = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const extraTabs = tabs?.extra ?? [];
+  const { active, select } = useHashTabs(
+    [...FORM_TABS.map((t) => t.id), ...extraTabs.map((t) => t.id)],
+    "profile",
+    rootRef,
+  );
   const isEdit = Boolean(initial?.id);
   const action = isEdit
     ? updateEmployeeAction.bind(null, initial!.id!)
@@ -115,10 +137,33 @@ export function EmployeeForm({
   );
 
   const fe = state?.fieldErrors ?? {};
+  const feKeys = Object.keys(fe);
+  const tabHasError = (id: string) =>
+    FORM_TABS.find((t) => t.id === id)?.fields.some((f) => feKeys.includes(f)) ?? false;
+  // Таб горимд: хадгалахад алдаа гарвал алдаатай эхний таб руу шилжинэ.
+  const handledState = useRef<EmployeeActionState>(null);
+  useEffect(() => {
+    if (!tabbed || !state || state === handledState.current) return;
+    handledState.current = state;
+    if (state.ok) return;
+    const keys = Object.keys(state.fieldErrors ?? {});
+    const target = FORM_TABS.find((t) => t.fields.some((f) => keys.includes(f)))?.id;
+    if (target) select(target);
+  }, [state, tabbed, select]);
+  const inTab = (id: string, node: ReactNode) =>
+    tabbed ? (
+      <TabPanel uid={uid} id={id} active={active}>
+        {node}
+      </TabPanel>
+    ) : (
+      node
+    );
+  const extraActive = tabbed && extraTabs.some((t) => t.id === active);
 
-  return (
+  const form = (
     <form
       id={EMPLOYEE_FORM_ID}
+      hidden={extraActive}
       action={formAction}
       onChange={() => setDirty(true)}
       className="flex flex-col gap-5"
@@ -126,6 +171,8 @@ export function EmployeeForm({
     >
       <FormError message={state?.message} />
 
+      {inTab(
+        "profile",
       <SectionPanel index={1} total={3} title="Хувийн мэдээлэл">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Овог" htmlFor="lastName" error={fe.lastName}>
@@ -181,7 +228,10 @@ export function EmployeeForm({
           </Field>
         </div>
       </SectionPanel>
+      )}
 
+      {inTab(
+        "role",
       <SectionPanel index={2} total={3} title={hideBranches ? "Үүрэг" : "Үүрэг ба салбар"}>
         {canShowOwnerToggle ? (
           <label
@@ -343,7 +393,10 @@ export function EmployeeForm({
           </div>
         ) : null}
       </SectionPanel>
+      )}
 
+      {inTab(
+        "access",
       <SectionPanel index={3} total={3} title="Хандалт">
         <label
           className={`flex items-start gap-3 p-3.5 rounded-[10px] border cursor-pointer transition-colors ${isActive
@@ -393,6 +446,7 @@ export function EmployeeForm({
           </div>
         ) : null}
       </SectionPanel>
+      )}
 
       {/* Sticky action bar — урт форм scroll хийхэд ч Хадгалах үргэлж харагдана */}
       <div className="sticky bottom-0 z-10 flex items-center gap-3 pt-3 pb-3 -mb-1 border-t border-[var(--oc-line2)] bg-[var(--oc-carbon)]/95 backdrop-blur-md">
@@ -407,5 +461,31 @@ export function EmployeeForm({
         </Btn>
       </div>
     </form>
+  );
+
+  if (!tabbed) return form;
+  return (
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-4">
+      <TabList
+        uid={uid}
+        label="Ажилтны мэдээллийн хэсгүүд"
+        active={active}
+        onSelect={select}
+        tabs={[
+          ...FORM_TABS.map((t) => ({
+            id: t.id,
+            label: t.id === "role" && tabs?.roleLabel ? tabs.roleLabel : t.label,
+            alert: tabHasError(t.id),
+          })),
+          ...extraTabs.map(({ id, label, badge }) => ({ id, label, badge })),
+        ]}
+      />
+      {form}
+      {extraTabs.map((t) => (
+        <TabPanel key={t.id} uid={uid} id={t.id} active={active}>
+          {t.content}
+        </TabPanel>
+      ))}
+    </div>
   );
 }
