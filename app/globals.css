@@ -836,11 +836,11 @@ select.compact-input option:disabled {
 /* Нягт форм — ажилтан (/dashboard), систем (/system) болон хэрэглэгчийн (Account)
    app shell-ийн (`.app-content-offset`) доторх бүх форм. `.auth-input` анхдагч нь
    ~46px (нэвтрэх хуудсуудад) — энд 36px. `.auth-input` layer-гүй тул utility-г
-   дардаг: өөрийн өндрийн класстай (h-8/h-9/h-10…) input-ийг `:not([class*="h-"])`
-   -ээр алгасаж, зөвхөн хуучин 44-48px (h-11/h-12)-ийг 36px болгоно. */
-.app-content-offset input.auth-input:not([class*="h-"]),
-.app-content-offset select.auth-input:not([class*="h-"]),
-.app-content-offset button.auth-input:not([class*="h-"]),
+   дардаг: өөрийн өндрийн класстай (h-8/h-9/h-10…) input-ийг `:not([class*=" h-"])`
+   -ээр алгасаж (зай заавал — "auth-input" өөрөө "h-" агуулдаг), зөвхөн хуучин 44-48px (h-11/h-12)-ийг 36px болгоно. */
+.app-content-offset input.auth-input:not([class*=" h-"]):not([class^="h-"]),
+.app-content-offset select.auth-input:not([class*=" h-"]):not([class^="h-"]),
+.app-content-offset button.auth-input:not([class*=" h-"]):not([class^="h-"]),
 .app-content-offset .auth-input.h-11,
 .app-content-offset .auth-input.h-12 {
   height: 2.25rem;
