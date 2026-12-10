@@ -16,6 +16,7 @@ import {
   updateOrderAction,
 } from "@/app/_actions/orders";
 import { IntakeSection, NO_INTAKE_RULES, hasIntakeRequirements, type IntakeRules } from "./intake-section";
+import type { OrderAssignmentMode } from "@/lib/orders/order-settings";
 import { DialogTile, FormDialog } from "./form-dialog";
 import {
   getBranchDaySchedulePreview,
@@ -167,6 +168,7 @@ export function OrderForm({
   hasPaidPayment = false,
   simplified = false,
   requireAssignee = true,
+  assignmentMode = "order",
   intakeRules = NO_INTAKE_RULES,
   hideBranches = false,
 }: {
@@ -194,12 +196,16 @@ export function OrderForm({
   simplified?: boolean;
   /** Tenant-ийн тохиргоо: хариуцагч заавал эсэх (анхдагч: заавал). */
   requireAssignee?: boolean;
+  /** Tenant-ийн тохиргоо: засварчин оноох горим ("none" үед мастер сонгогч нуугдана). */
+  assignmentMode?: OrderAssignmentMode;
   /** Tenant-ийн тохиргоо: хүлээн авалтын шаардлага + шалгах жагсаалт. */
   intakeRules?: IntakeRules;
   // Энгийн багц (ганц салбар): салбар сонгох талбарыг нууж, hidden input-аар илгээнэ.
   hideBranches?: boolean;
 }) {
   const isEdit = Boolean(initial?.id);
+  // «Засварчин сонгуулахгүй» горим: мастер сонгогч, шаардлага бүхэлдээ байхгүй.
+  const assignmentOff = assignmentMode === "none";
   const action = isEdit
     ? updateOrderAction.bind(null, initial!.id!)
     : createOrderAction;
@@ -278,7 +284,7 @@ export function OrderForm({
     if (!branchId) missing.branchId = "Салбар сонгоно уу.";
     if (!customerId) missing.customerId = "Үйлчлүүлэгчээ сонгоно уу.";
     if (!vehicleId) missing.vehicleId = "Машинаа сонгоно уу.";
-    if (!effectiveAssignedToId && requireAssignee) missing.assignedToId = "Хариуцах мастер сонгоно уу.";
+    if (!assignmentOff && !effectiveAssignedToId && requireAssignee) missing.assignedToId = "Хариуцах мастер сонгоно уу.";
     setClientErrors(missing);
     if (Object.keys(missing).length > 0) e.preventDefault();
   }
@@ -697,7 +703,7 @@ export function OrderForm({
     <input type="hidden" name="assignedToId" value={soleTechnician.id} />
   ) : null;
 
-  const assigneeField = soleTechnician ? (
+  const assigneeField = assignmentOff ? null : soleTechnician ? (
     soleAssigneeHidden
   ) : (
     <Field
@@ -1197,7 +1203,7 @@ export function OrderForm({
     items[(idx + step + items.length) % items.length]?.focus();
   }
   const useTechCards = filteredTechnicians.length > 0 && filteredTechnicians.length <= MAX_TECH_CARDS;
-  const newAssigneeField = soleTechnician ? (
+  const newAssigneeField = assignmentOff ? null : soleTechnician ? (
     soleAssigneeHidden
   ) : (
     <div data-tour="new-order-assignee" className="flex flex-col gap-1.5">
@@ -1364,7 +1370,7 @@ export function OrderForm({
         <section className={NEW_CARD}>
           <SectionHead
             n={2}
-            title="Мастер ба цаг"
+            title={assignmentOff ? "Цаг" : "Мастер ба цаг"}
             aside={hideBranches || !selectedBranch ? null : selectedBranch.name}
           />
           {newBranchField}

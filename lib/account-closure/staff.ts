@@ -17,7 +17,13 @@ export class ClosureError extends Error {
 // хориглоно — lib/employees/core.ts deleteEmployee-ийн OPEN_ORDERS дүрэмтэй ижил.
 export async function assertNoOpenOrders(userId: string): Promise<void> {
   const openOrders = await prisma.serviceOrder.count({
-    where: { assignedToId: userId, status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
+    where: {
+      status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+      OR: [
+        { assignedToId: userId },
+        { items: { some: { assignedToId: userId, status: { in: ["PENDING", "IN_PROGRESS"] } } } },
+      ],
+    },
   });
   if (openOrders > 0) throw new ClosureError("OPEN_ORDERS", openOrders);
 }

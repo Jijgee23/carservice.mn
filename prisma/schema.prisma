@@ -176,6 +176,7 @@ model User {
   diagnosticTemplates        DiagnosticTemplate[]        @relation("DiagnosticTemplateCreatedBy")
   diagnosticReports          DiagnosticReport[]          @relation("DiagnosticReportFilledBy")
   cancelledServiceItems      ServiceItem[]               @relation("ServiceItemCancelledBy")
+  assignedServiceItems       ServiceItem[]               @relation("ServiceItemAssignedTo")
   cashEntriesCreated         CashTransaction[]           @relation("CashTransactionCreatedBy")
   cashEntriesVoided          CashTransaction[]           @relation("CashTransactionVoidedBy")
   postpaidSettlementsCreated PostpaidSettlement[]        @relation("PostpaidSettlementCreatedBy")
@@ -750,6 +751,12 @@ model ServiceItem {
   cancelledById String?
   cancelledBy   User?     @relation("ServiceItemCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
 
+  // Мөрийн засварчин — зөвхөн TenantOrderSettings.assignmentMode = "item" үед
+  // оноогдоно. Хоосон бол захиалгын толгойн мастер (ServiceOrder.assignedToId)
+  // гүйцэтгэсэн гэж тооцно (effective assignee).
+  assignedToId String?
+  assignedTo   User?   @relation("ServiceItemAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -757,6 +764,7 @@ model ServiceItem {
   @@index([serviceId])
   @@index([status])
   @@index([diagnosticTemplateId])
+  @@index([assignedToId])
 }
 
 enum ItemKind {
@@ -1313,6 +1321,11 @@ model TenantOrderSettings {
   // дарааллын он (numberIncludeYear үед он солигдоход 1-ээс эхэлнэ).
   numberNextSeq     Int?
   numberSeqYear     Int?
+
+  // Засварчин оноох горим: "order" = хуудсанд нэг мастер, "item" = ажил (мөр)
+  // бүрт засварчин (толгойн мастер заавал биш), "none" = засварчин сонгуулахгүй
+  // (ганц засварчинтай газар — assignedToId хоосон үлдэнэ).
+  assignmentMode String @default("order")
 
   // Нээх үеийн шаардлага.
   requireAssignee  Boolean @default(true)

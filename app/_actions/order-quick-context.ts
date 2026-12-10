@@ -66,6 +66,7 @@ export async function getOrderQuickContextAction(
       items: {
         select: {
           kind: true,
+          assignedToId: true,
           status: true,
           quantity: true,
           diagnosticReportId: true,

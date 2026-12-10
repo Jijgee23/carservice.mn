@@ -2887,3 +2887,12 @@ BUG FIX: Ажилтны утас засахад буруу талбарт алд
 - Үнийн саналын маягт Бизнес/Энтерпрайз хоёуланд: hidden `plan` → хүсэлтийн тайлбарын эхэнд «[BUSINESS багц]» тэмдэглэгдэнэ (schema өөрчлөлтгүй).
 - «Үнэгүй туршилт» тохиргоо /system/settings-оос /system/plan-prices руу шилжсэн (trial-settings-form.tsx, revalidate зам).
 - System ажилтан (STAFF) үүсгэх нь /system/admins дээр аль хэдийн бий (requireSuperAdmin, kind=STAFF).
+
+## 2026-12-10 — Засварчин оноох горим (tenant тохиргоо): хуудсанд нэг / ажил бүрт / сонгуулахгүй
+- Migration 20261210100000_order_assignment_mode: `TenantOrderSettings.assignmentMode` ("order" анхдагч | "item" | "none"), `ServiceItem.assignedToId` (User FK, SetNull, index).
+- Тохиргоо: /dashboard/settings/orders → «Нээх үеийн шаардлага» дотор «Засварчин оноох» 3 сонголт. `lib/orders/order-settings.ts`: ASSIGNMENT_MODES, effectiveRequireAssignee (none үед хариуцагч заавал үйлчлэхгүй). Mobile `GET/PATCH /api/v1/tenant/order-settings` автоматаар `assignmentMode`-тэй.
+- none: үүсгэх үед assignedToId үргэлж null (вэб/API/цагаас шилжүүлэлт), засахад хуучин утга хэвээр, PATCH/бөөнөөр оноох 422 ASSIGNMENT_DISABLED. Форм, дэлгэрэнгүй, жагсаалтын «Хариуцагч» багана, хянах самбарын ачаалал, тайлангийн «Мастер / Менежер» (Excel sheet), хэвлэмэлийн «Мастер» нуугдана.
+- item: толгойн «Хариуцах мастер» хэвээр; мөр бүрт засварчин (нэмэх формд + мөр дээр select). `setOrderItemAssigneeCommand` (web setOrderItemAssigneeAction, API PATCH /orders/[id]/items/[itemId] {assignedToId}), addOrderItemCommand assignedToId. Оноогдсон засварчинд order_assigned мэдэгдэл («Ажил: …»).
+  - Эрх: orderReadWhere "own" = толгойн мастер ЭСВЭЛ мөрийн засварчин (ownOrderWhere); canViewOrder мөрийн засварчныг тооцно; мөрийн засварчин (editOwn) зөвхөн ӨӨРИЙН мөрийн явцыг өөрчилнө, «бүгдийг дуусгах» зөвхөн өөрийн мөрүүд.
+  - Тайлан: мөрийн дүнгээр effective засварчинд (мөрийн ?? толгойн), тоо = оролцсон хуудас. Хянах самбарын ачаалал оролцогч бүрт. Хэвлэмэлд мөрийн нэрийн ард засварчин.
+  - Ажилтны дэлгэрэнгүй, ажилтан устгах/бүртгэл хаахын нээлттэй ажлын шалгалт мөрийн оноолтыг тооцно.

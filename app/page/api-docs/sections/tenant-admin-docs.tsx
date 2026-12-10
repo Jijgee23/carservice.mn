@@ -243,6 +243,7 @@ Res:  200 { GET-тэй ижил хэлбэр }
         <Endpoint method="GET" path="/api/v1/tenant/order-settings" auth="bearer" bearerLabel={BEARER} title="Засварын хуудасны тохиргоо — нэвтэрсэн бүх ажилтан (нээх формын заавал талбар, шалгах жагсаалт). Тохиргоогүй бол анхдагч утга.">
           <Code>{`Res: 200 { "settings": {
     "numberPrefix": "ZS-", "numberPadding": 4, "numberIncludeYear": true,      // дугаар: ZS-2026-0001 (анхдагч: "", 5, false → 00001)
+    "assignmentMode": "order" | "item" | "none",   // засварчин оноох: хуудсанд нэг / ажил бүрт / сонгуулахгүй ("none" үед assignedToId үл тоогдож null, requireAssignee үйлчлэхгүй)
     "requireAssignee": true, "requireMileage": false, "requireSignature": false,
     "minIntakePhotos": 0, "requireChecklist": false,
     "intakeChecklist": [{ "id": "c1a2b3", "label": "Тосны түвшин" }],          // POST /orders-ийн intakeChecklist[].id

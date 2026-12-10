@@ -74,6 +74,7 @@ export function BulkOrdersTable({
   sort,
   rowActions,
   hideBranches = false,
+  hideAssignee = false,
 }: {
   rows: BulkOrderRow[];
   employees: AssignableEmployee[];
@@ -85,6 +86,8 @@ export function BulkOrdersTable({
   rowActions: OrderRowActionsPerms;
   /** Энгийн багц (ганц салбар): «Салбар» баганыг нууна. */
   hideBranches?: boolean;
+  /** «Засварчин сонгуулахгүй» горим: «Хариуцагч» багана, бөөнөөр оноохыг нууна. */
+  hideAssignee?: boolean;
 }) {
   const selection = useRowSelection(rows);
   const [statusPickerOpen, setStatusPickerOpen] = useState(false);
@@ -99,7 +102,7 @@ export function BulkOrdersTable({
           actions={[
             { label: "Статус солих", onSelect: () => setStatusPickerOpen(true) },
             // bulkAssignOrderAction orders.assign шаарддаг — эрхгүйд харуулахгүй.
-            ...(canAssign
+            ...(canAssign && !hideAssignee
               ? [{
                   label: "Хариуцагч оноох",
                   variant: "ghost" as const,
@@ -124,7 +127,7 @@ export function BulkOrdersTable({
                 "Машин",
                 "Үйлчилгээ",
                 ...(hideBranches ? [] : ["Салбар"]),
-                "Хариуцагч",
+                ...(hideAssignee ? [] : ["Хариуцагч"]),
               ].map((h) => (
                 <th
                   key={h}
@@ -203,9 +206,11 @@ export function BulkOrdersTable({
                 {hideBranches ? null : (
                   <td className="px-5 py-4 text-sm text-[var(--oc-muted2)]">{o.branchName}</td>
                 )}
-                <td className="px-5 py-4 text-sm text-[var(--oc-muted2)]">
-                  {o.assignedToLabel ?? "—"}
-                </td>
+                {hideAssignee ? null : (
+                  <td className="px-5 py-4 text-sm text-[var(--oc-muted2)]">
+                    {o.assignedToLabel ?? "—"}
+                  </td>
+                )}
                 <td className="px-5 py-4 text-xs text-[var(--oc-muted3)] whitespace-nowrap">
                   {o.scheduledAtLabel ?? "—"}
                 </td>

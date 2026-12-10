@@ -3,6 +3,7 @@
 // (app/api/v1/reports/**) share one loader. Behaviour is unchanged: same
 // two-wave Prisma query plan, same branch scoping via
 // `workingBranchScopeId`, same local-date `fmt` semantics.
+import { Prisma } from "@/app/generated/prisma/client";
 import { customerLabel } from "@/lib/customers";
 import {
   ITEM_KIND_LABEL,
@@ -11,6 +12,8 @@ import {
   type OrderStatus,
 } from "@/lib/orders";
 import { mergeInternalSplit } from "@/lib/orders/order-internal";
+import { getOrderSettings } from "@/lib/orders/order-settings-server";
+import type { OrderAssignmentMode } from "@/lib/orders/order-settings";
 import { prisma } from "@/lib/prisma";
 import { buildIncomeSeries, type ResolvedIncomeRange } from "@/app/dashboard/income-range";
 import type { IncomePoint } from "@/app/dashboard/income-chart";
@@ -144,6 +147,11 @@ export type ReportData = {
   kindRows: { kind: ItemKind; label: string; total: number; pct: number }[];
   branchRows: { id: string; name: string; revenue: number; internalCost: number; count: number }[];
   techRows: { id: string; name: string; revenue: number; internalCost: number; count: number }[];
+  /**
+   * Засварчин оноох горим: "order" — хуудасны мастераар, "item" — ажлын мөрийн
+   * засварчнаар (мөрийн дүн, мөргүй бол толгойн мастер), "none" — techRows хоосон.
+   */
+  assignmentMode: OrderAssignmentMode;
   // Нэг ажлын мөр (Ажил/Оношилгоо) дунджаар хэдэн минутад гүйцэтгэгддэгийг —
   // харах: lib/orders.ts-ийн serviceItemTimingPatch (ServiceItem.startedAt/
   // completedAt). Зөвхөн энэ өөрчлөлтөөс өмнө дууссан хуучин мөрүүд
@@ -186,6 +194,7 @@ export async function loadReportData(
   scopeBranchId: string | null,
 ): Promise<ReportData> {
   const branchFilter = scopeBranchId ? { branchId: scopeBranchId } : {};
+  const assignmentMode = (await getOrderSettings(prisma, user.tenantId)).assignmentMode;
 
   const completedWhere = {
     tenantId: user.tenantId,
@@ -244,12 +253,7 @@ export async function loadReportData(
       _sum: { totalAmount: true },
       _count: { _all: true },
     }),
-    prisma.serviceOrder.groupBy({
-      by: ["assignedToId", "isInternal"],
-      where: { ...completedWhere, assignedToId: { not: null } },
-      _sum: { totalAmount: true },
-      _count: { _all: true },
-    }),
+    loadTechAggregates(completedWhere, assignmentMode),
     prisma.serviceItem.groupBy({
       by: ["kind"],
       where: {
@@ -328,7 +332,7 @@ export async function loadReportData(
   // татна. Өмнө нь бүх салбар/ажилтан/үйлчлүүлэгч/сэлбэгийг татдаг байсан нь
   // том tenant дээр удаан байсныг (top-5 гаргахад мянга мянган мөр) зассан.
   const branchIds = [...new Set(byBranch.map((r) => r.branchId))].filter((id): id is string => Boolean(id));
-  const techIds = [...new Set(byTech.map((r) => r.assignedToId))].filter((id): id is string => Boolean(id));
+  const techIds = [...new Set(byTech.map((r) => r.key))].filter((id) => id !== "—");
   const customerIds = topCustomers
     .map((r) => r.customerId)
     .filter((id): id is string => Boolean(id));
@@ -420,7 +424,7 @@ export async function loadReportData(
 
   // Technician breakdown
   const techRows = mergeInternalSplit(
-    byTech.map((r) => ({ key: r.assignedToId ?? "—", isInternal: r.isInternal, amount: r._sum.totalAmount, count: r._count._all })),
+    byTech,
   )
     .map((r) => {
       const u = r.key !== "—" ? userById.get(r.key) : null;
@@ -509,10 +513,55 @@ export async function loadReportData(
     kindRows,
     branchRows,
     techRows,
+    assignmentMode,
     customerRows,
     partRows,
     avgJobDurationMinutes,
     jobDurationRows,
     income: { points: incomeSeries.points, changePct: incomeSeries.changePct },
   };
+}
+
+type TechAggregate = { key: string; isInternal: boolean; amount: Prisma.Decimal | null; count: number };
+
+/**
+ * Мастерын тайлангийн нэгтгэл горимоор:
+ *   order — дууссан хуудсыг толгойн мастераар (хуудасны нийт дүн);
+ *   item  — цуцлагдаагүй ажлын мөрийг effective засварчнаар (мөрийн засварчин
+ *           ?? толгойн мастер) мөрийн дүнгээр; тоо = оролцсон хуудасны тоо;
+ *   none  — хоосон.
+ */
+async function loadTechAggregates(
+  completedWhere: Prisma.ServiceOrderWhereInput,
+  mode: OrderAssignmentMode,
+): Promise<TechAggregate[]> {
+  if (mode === "none") return [];
+  if (mode === "order") {
+    const rows = await prisma.serviceOrder.groupBy({
+      by: ["assignedToId", "isInternal"],
+      where: { ...completedWhere, assignedToId: { not: null } },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    });
+    return rows.map((r) => ({
+      key: r.assignedToId ?? "—",
+      isInternal: r.isInternal,
+      amount: r._sum.totalAmount,
+      count: r._count._all,
+    }));
+  }
+  const items = await prisma.serviceItem.findMany({
+    where: { status: { not: "CANCELLED" }, order: completedWhere },
+    select: { orderId: true, total: true, assignedToId: true, order: { select: { assignedToId: true, isInternal: true } } },
+  });
+  const acc = new Map<string, { key: string; isInternal: boolean; amount: Prisma.Decimal; orders: Set<string> }>();
+  for (const it of items) {
+    const key = it.assignedToId ?? it.order.assignedToId ?? "—";
+    const id = `${key}|${it.order.isInternal ? 1 : 0}`;
+    const row = acc.get(id) ?? { key, isInternal: it.order.isInternal, amount: new Prisma.Decimal(0), orders: new Set<string>() };
+    row.amount = row.amount.plus(it.total);
+    row.orders.add(it.orderId);
+    acc.set(id, row);
+  }
+  return [...acc.values()].map((r) => ({ key: r.key, isInternal: r.isInternal, amount: r.amount, count: r.orders.size }));
 }

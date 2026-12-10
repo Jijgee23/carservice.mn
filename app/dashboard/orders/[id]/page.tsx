@@ -18,7 +18,7 @@ import {
   hasPermission,
   workingBranchScopeId,
 } from "@/lib/auth/roles";
-import { canEditOrder as canEditAssignedOrder, canViewOrder, orderEditScope } from "@/lib/auth/order-access";
+import { canAssignOrders, canEditOrder as canEditAssignedOrder, canViewOrder, orderEditScope } from "@/lib/auth/order-access";
 import { redirect } from "next/navigation";
 import { tenantVisibleTemplateWhere } from "@/lib/diagnostics";
 import { customerLabel } from "@/lib/customers";
@@ -103,6 +103,7 @@ export default async function OrderDetailPage({
           orderBy: { createdAt: "asc" },
           include: {
             cancelledBy: { select: { firstName: true, lastName: true } },
+            assignedTo: { select: { firstName: true, lastName: true } },
             diagnosticTemplate: { select: { type: true, durationMin: true } },
             service: {
               select: {
@@ -246,6 +247,22 @@ export default async function OrderDetailPage({
   if (!order) notFound();
   if (!canViewOrder(user, order)) redirect("/dashboard/orders");
   const canEditOrder = canEditAssignedOrder(user, order);
+  const orderSettings = await getOrderSettings(prisma, user.tenantId);
+  // Засварчин оноох горим: "none" үед мастерыг огт харуулахгүй, "item" үед мөр бүрт.
+  const assignmentMode = orderSettings.assignmentMode;
+  const assignmentOff = assignmentMode === "none";
+  // "item" горим: энэ салбарт оноож болох засварчид (мөрийн сонгогчид).
+  const itemTechnicians =
+    assignmentMode === "item"
+      ? technicians
+          .filter(
+            (t) =>
+              !t.branchId ||
+              t.branchId === order.branchId ||
+              t.assignableBranchIds.includes(order.branchId),
+          )
+          .map((t) => ({ id: t.id, name: `${t.lastName} ${t.firstName}` }))
+      : [];
 
   const status = order.status as OrderStatus;
   const paymentStatus = order.paymentStatus as PaymentStatus;
@@ -304,7 +321,7 @@ export default async function OrderDetailPage({
     isPostpaid: order.isPostpaid,
     remaining: remainingDecimal,
     canCloseUnpaidPostpaid: hasPermission(user, "orders.closeUnpaidPostpaid"),
-    settings: await getOrderSettings(prisma, user.tenantId),
+    settings: orderSettings,
   };
   const completeBlocker = orderCompleteBlocker(completeGuardInput);
   const completeBlockedReason = completeBlocker?.message ?? null;
@@ -415,7 +432,7 @@ export default async function OrderDetailPage({
               <span>
                 Үйлчлүүлэгч <b className="font-medium text-[var(--oc-ink)]">{customerLabel(order.customer)}</b>
               </span>
-              {assigneeName ? (
+              {assigneeName && !assignmentOff ? (
                 <span>
                   Мастер <b className="font-medium text-[var(--oc-ink)]">{assigneeName}</b>
                 </span>
@@ -579,6 +596,13 @@ export default async function OrderDetailPage({
                         durationMin: t.durationMin,
                       }))}
                     canChangePrice={canChangeItemPrice}
+                    technicians={
+                      assignmentMode === "item"
+                        ? (canAssignOrders(user)
+                            ? itemTechnicians
+                            : itemTechnicians.filter((t) => t.id === user.id))
+                        : undefined
+                    }
                   />
                 </div>
               ) : null}
@@ -630,7 +654,22 @@ export default async function OrderDetailPage({
                         ? `${it.cancelledBy.lastName} ${it.cancelledBy.firstName}`
                         : null,
                       diagnosticReportId: it.diagnosticReportId,
+                      assignedToId: it.assignedToId,
+                      assignedToName: it.assignedTo
+                        ? `${it.assignedTo.lastName} ${it.assignedTo.firstName}`
+                        : null,
                     }))}
+                    assignment={
+                      assignmentMode === "item"
+                        ? {
+                            technicians: itemTechnicians,
+                            canAssign: isEditable && canAssignOrders(user),
+                            currentUserId: user.id,
+                            fallbackName: assigneeName,
+                            canChangeOwnStatus: isEditable && canChangeItemStatus && orderEditScope(user) === "own",
+                          }
+                        : null
+                    }
                     orderId={order.id}
                     canEdit={isEditable && canEditOrder}
                     canChangeStatus={isEditable && canChangeItemStatus}
@@ -867,7 +906,8 @@ export default async function OrderDetailPage({
                     {order.vehicle.vin ? `${order.vehicle.plate ? " · " : ""}VIN ${order.vehicle.vin}` : ""}
                   </span>
                 </KV>
-                <KV label="Мастер">
+                {assignmentOff ? null : (
+                <KV label={assignmentMode === "item" ? "Хариуцах мастер" : "Мастер"}>
                   {assigneeName ? (
                     <span className="flex items-center gap-2">
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] text-[10px] font-semibold text-[var(--oc-panel)]">
@@ -879,6 +919,7 @@ export default async function OrderDetailPage({
                     "—"
                   )}
                 </KV>
+                )}
                 {hideBranches ? null : <KV label="Салбар">{order.branch.name}</KV>}
                 {order.categories.length > 0 ? (
                   <KV label="Ангилал">
@@ -949,6 +990,7 @@ export default async function OrderDetailPage({
                     backHref="/dashboard/orders"
                     hasPaidPayment={hasPaidPayment}
                     hideBranches={hideBranches}
+                    assignmentMode={assignmentMode}
                   />
                 </div>
               </details>

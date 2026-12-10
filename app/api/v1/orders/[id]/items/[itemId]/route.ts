@@ -7,6 +7,7 @@ import {
   ORDER_ITEM_PATCH_KEYS,
   parseOrderItemDecimal,
   patchOrderItemCommand,
+  setOrderItemAssigneeCommand,
   updateOrderItemCommand,
 } from "@/lib/orders/order-item-commands";
 import { OrderCommandError } from "@/lib/orders/order-commands";
@@ -35,6 +36,19 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; i
   try { body = await req.json(); } catch { return jsonError(400, "JSON body шаардлагатай."); }
   if (body == null || typeof body !== "object" || Array.isArray(body)) return jsonError(400, "JSON object шаардлагатай.");
   const b = body as Record<string, unknown>;
+  // "item" горим: мөрийн засварчин — бусад талбартай хольж илгээхгүй.
+  if (Object.prototype.hasOwnProperty.call(b, "assignedToId")) {
+    if (Object.keys(b).length !== 1) return jsonError(400, "assignedToId-г тусад нь илгээнэ үү.", { code: "ITEM_PATCH_FIELDS_INVALID" });
+    if (b.assignedToId !== null && typeof b.assignedToId !== "string") return jsonError(400, "assignedToId нь string эсвэл null байна.");
+    const { id, itemId } = await ctx.params;
+    try {
+      const assignedToId = typeof b.assignedToId === "string" ? b.assignedToId.trim() || null : null;
+      const updatedItem = await setOrderItemAssigneeCommand({ actor: auth.user, orderId: id, itemId, assignedToId, scope });
+      return jsonOk({ item: updatedItem });
+    } catch (error) {
+      return commandError(error);
+    }
+  }
   const keys = Object.keys(b);
   const unknownKeys = keys.filter((key) => !(ORDER_ITEM_PATCH_KEYS as readonly string[]).includes(key));
   if (keys.length === 0) return jsonError(400, "Мөрийн PATCH-д өөрчлөх талбар шаардлагатай.", { code: "ITEM_PATCH_EMPTY" });

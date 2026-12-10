@@ -93,7 +93,8 @@ test("template duplicate keeps category (tenant-owned only), price and duration"
 
 test("bulk assign is only offered to users who can assign", () => {
   const src = read("app/dashboard/orders/bulk-orders-table.tsx");
-  assert.match(src, /\.\.\.\(canAssign\s*\? \[\{\s*label: "Хариуцагч оноох"/);
+  // «Засварчин сонгуулахгүй» горимд (hideAssignee) мөн нуугдана.
+  assert.match(src, /\.\.\.\(canAssign && !hideAssignee\s*\? \[\{\s*label: "Хариуцагч оноох"/);
 });
 
 test("booking form shows the branch picker whenever no branch is chosen, and clears a stale slot", () => {

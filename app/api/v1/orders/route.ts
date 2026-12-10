@@ -10,6 +10,7 @@ import { OrderCommandError } from "@/lib/orders/order-commands";
 import { createOrderCommand } from "@/lib/orders/order-create-command";
 import { readIntakeBody, validateIntakeFields, type IntakeInput } from "@/lib/orders/order-intake-server";
 import { parseCreateOrderBody } from "@/lib/orders/order-create-request";
+import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { buildOrderListWhere, parseOrderListQuery } from "@/lib/orders/order-list-query";
 import { summarizeOrderProgress } from "@/lib/orders/order-progress";
 import { PAID_AT_SELECT, withPaidInFull } from "@/lib/orders/order-payment-totals";
@@ -108,7 +109,11 @@ export async function POST(req: Request) {
     parsed.value;
   let { assignedToId } = parsed.value;
 
-  if (assignedToId) {
+  const assignmentMode = (await getOrderSettings(prisma, auth.user.tenantId)).assignmentMode;
+  if (assignmentMode === "none") {
+    // Засварчин сонгуулахгүй горим: хэнд ч оноохгүй (command мөн null болгоно).
+    assignedToId = null;
+  } else if (assignedToId) {
     const assignDenied = requirePermission(auth.user, "orders.assign");
     if (assignDenied) return assignDenied;
   } else if (!canAssignOrders(auth.user)) {

@@ -35,12 +35,26 @@ export function orderEditScope(
   return "none";
 }
 
+/**
+ * Захиалгын хамаарал: толгойн мастер, эсвэл ("item" горимд) аль нэг ажлын
+ * мөрийн засварчин. `items` ачаалаагүй бол зөвхөн толгойг шалгана.
+ */
+export type OrderAssignmentRef = {
+  assignedToId: string | null;
+  items?: ReadonlyArray<{ assignedToId?: string | null }> | null;
+};
+
+export function isOrderAssignedTo(order: OrderAssignmentRef, userId: string): boolean {
+  if (order.assignedToId === userId) return true;
+  return Boolean(order.items?.some((it) => it.assignedToId === userId));
+}
+
 export function canViewOrder(
   user: OrderAccessUser,
-  order: { assignedToId: string | null },
+  order: OrderAssignmentRef,
 ): boolean {
   const scope = orderViewScope(user);
-  return scope === "branch" || (scope === "own" && order.assignedToId === user.id);
+  return scope === "branch" || (scope === "own" && isOrderAssignedTo(order, user.id));
 }
 
 export function canEditOrder(
@@ -55,23 +69,35 @@ export function canAssignOrders(user: OrderAccessUser): boolean {
   return has(user, "orders.assign");
 }
 
+/** "Өөрийн" хүрээ: толгойн мастер ЭСВЭЛ аль нэг ажлын мөрийн засварчин. */
+export function ownOrderWhere(userId: string): {
+  OR: [{ assignedToId: string }, { items: { some: { assignedToId: string } } }];
+} {
+  return { OR: [{ assignedToId: userId }, { items: { some: { assignedToId: userId } } }] };
+}
+
 export function orderReadWhere(user: OrderAccessUser):
   | Record<string, never>
-  | { assignedToId: string }
+  | ReturnType<typeof ownOrderWhere>
   | { id: { in: string[] } } {
   const scope = orderViewScope(user);
   if (scope === "branch") return {};
-  if (scope === "own") return { assignedToId: user.id };
+  if (scope === "own") return ownOrderWhere(user.id);
   return { id: { in: [] } };
 }
 
 /** Item status is a mutation, so it requires the standalone permission plus
- * the same assignment/broad edit boundary as any other order edit. */
+ * the same assignment/broad edit boundary as any other order edit. "item"
+ * горимд мөрийн засварчин ("own" засах хүрээтэй) зөвхөн ӨӨРИЙН мөрийн явцыг
+ * өөрчилнө — `item` дамжуулсан үед л. */
 export function canChangeOrderItemStatus(
   user: OrderAccessUser,
   order: { assignedToId: string | null },
+  item?: { assignedToId?: string | null } | null,
 ): boolean {
-  return has(user, "orders.itemStatus") && canEditOrder(user, order);
+  if (!has(user, "orders.itemStatus")) return false;
+  if (canEditOrder(user, order)) return true;
+  return Boolean(item && item.assignedToId === user.id && orderEditScope(user) === "own");
 }
 
 /** Repricing an already-added item is a mutation, so it requires the
@@ -90,7 +116,7 @@ export function canChangeOrderItemPrice(
  * edit it) can still hold this permission and see its cancellation history. */
 export function canViewOrderItemHistory(
   user: OrderAccessUser,
-  order: { assignedToId: string | null },
+  order: OrderAssignmentRef,
 ): boolean {
   return has(user, "orders.itemHistory") && canViewOrder(user, order);
 }

@@ -68,6 +68,9 @@ const ORDER_DETAIL_SELECT = {
       completedAt: true,
       cancelledAt: true,
       cancelledById: true,
+      // "item" горимд мөрийн засварчин (null = толгойн мастер).
+      assignedToId: true,
+      assignedTo: { select: { id: true, firstName: true, lastName: true } },
       cancelledBy: { select: { id: true, firstName: true, lastName: true } },
       diagnosticTemplateId: true,
       diagnosticReportId: true,

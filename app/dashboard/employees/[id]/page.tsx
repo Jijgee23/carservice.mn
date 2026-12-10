@@ -1,3 +1,4 @@
+import { ownOrderWhere } from "@/lib/auth/order-access";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Btn, Chip } from "@/app/_components/landing-ops-ui";
@@ -128,7 +129,8 @@ export default async function EditEmployeePage({
     );
   }
 
-  const scopeFilter = { tenantId: me.tenantId, assignedToId: employee.id };
+  // Толгойн мастер ЭСВЭЛ ("item" горимд) аль нэг ажлын мөрийн засварчин.
+  const scopeFilter = { tenantId: me.tenantId, ...ownOrderWhere(employee.id) };
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
   const [

@@ -57,6 +57,8 @@ export async function buildReportWorkbook(data: ReportData, range: Range) {
   ];
   branch.addRows(data.branchRows);
 
+  // "none" горимд мастерын хуудас үүсгэхгүй.
+  if (data.assignmentMode !== "none") {
   const tech = wb.addWorksheet("Мастер-Менежер");
   tech.columns = [
     { header: "Мастер / Менежер", key: "name", width: 24 },
@@ -65,6 +67,7 @@ export async function buildReportWorkbook(data: ReportData, range: Range) {
     { header: "Захиалга", key: "count", width: 12 },
   ];
   tech.addRows(data.techRows);
+  }
 
   const customers = wb.addWorksheet("Топ үйлчлүүлэгчид");
   customers.columns = [

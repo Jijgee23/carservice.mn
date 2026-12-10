@@ -314,7 +314,9 @@ test("assigned master is required on create and cannot be removed afterwards", (
   const create = read("../lib/orders/order-create-command.ts");
   // Tenant-ийн тохиргоо (анхдагч: заавал). QA #28: цагаас мастер дамжиж болох
   // тул тохиргоо + цагийн хариуцагчийг уншсаны дараа шалгана.
-  assert.match(create, /const settings = await getOrderSettings\(tx, input\.tenantId\);\s*if \(!assignedToId && settings\.requireAssignee\) \{[\s\S]{0,200}"ASSIGNEE_REQUIRED"/);
+  assert.match(create, /const settings = await getOrderSettings\(tx, input\.tenantId\);[\s\S]{0,400}if \(!assignedToId && effectiveRequireAssignee\(settings\)\) \{[\s\S]{0,200}"ASSIGNEE_REQUIRED"/);
+  // «none» горимд хэнд ч оноохгүй (ирсэн/цагийн мастерыг үл тооно).
+  assert.match(create, /settings\.assignmentMode === "none"\s*\?\s*null/);
   // Хариуцагчгүй (тохиргоогоор зөвшөөрсөн) үед validateOrderAssignee-г алгасна.
   assert.match(create, /if \(assignedToId\) await validateOrderAssignee\(/);
   const patch = read("../lib/orders/order-commands.ts");
@@ -323,5 +325,5 @@ test("assigned master is required on create and cannot be removed afterwards", (
   const route = read("../app/api/v1/orders/route.ts");
   assert.match(route, /else if \(!canAssignOrders\(auth\.user\)\) \{[\s\S]{0,160}assignedToId = auth\.user\.id;/);
   const web = read("../app/_actions/orders.ts");
-  assert.match(web, /if \(!data\.assignedToId && orderSettings\.requireAssignee\) errors\.assignedToId = "Хариуцах мастер сонгоно уу\.";/);
+  assert.match(web, /if \(!data\.assignedToId && effectiveRequireAssignee\(orderSettings\)\) errors\.assignedToId = "Хариуцах мастер сонгоно уу\.";/);
 });

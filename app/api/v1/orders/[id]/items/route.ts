@@ -56,7 +56,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if (!adopted.ok) return jsonError(422, adopted.message, { fieldErrors: { serviceId: adopted.message } });
       serviceId = adopted.serviceId;
     }
-    const item = await addOrderItemCommand({ actor: auth.user, orderId: id, kind, description, quantity, unitPrice, serviceId, diagnosticTemplateId, scope: scopeResult.branchId });
+    const assignedToId = typeof b.assignedToId === "string" && b.assignedToId.trim() ? b.assignedToId.trim() : null;
+    const item = await addOrderItemCommand({ actor: auth.user, orderId: id, kind, description, quantity, unitPrice, serviceId, diagnosticTemplateId, assignedToId, scope: scopeResult.branchId });
     return jsonOk({ item }, { status: 201 });
   } catch (error) {
     return commandError(error);

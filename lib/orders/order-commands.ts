@@ -280,6 +280,51 @@ export async function notifyOrderAssigned(orderId: string, actorId: string): Pro
   }
 }
 
+/**
+ * "item" горим: ажлын мөрд оноогдсон засварчинд мэдэгдэл (notifyOrderAssigned-
+ * тэй ижил төрөл, мөрийн нэртэй). Өөрийгөө оноовол илгээхгүй. Best-effort.
+ */
+export async function notifyOrderItemAssigned(
+  orderId: string,
+  itemDescription: string,
+  assigneeId: string,
+  actorId: string,
+): Promise<void> {
+  if (assigneeId === actorId) return;
+  try {
+    const order = await prisma.serviceOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        tenantId: true,
+        number: true,
+        plateSnapshot: true,
+        vehicle: { select: { plate: true, make: true, model: true } },
+        customer: { select: { fullName: true } },
+      },
+    });
+    if (!order) return;
+    const vehicle = order.vehicle
+      ? [order.vehicle.plate || order.plateSnapshot, `${order.vehicle.make ?? ""} ${order.vehicle.model ?? ""}`.trim()]
+          .filter(Boolean)
+          .join(" ")
+      : order.plateSnapshot ?? "";
+    await createNotification({
+      type: "order_assigned",
+      recipient: { userId: assigneeId },
+      tenantId: order.tenantId,
+      input: {
+        orderId,
+        number: order.number ?? "",
+        item: itemDescription,
+        vehicle,
+        customer: order.customer?.fullName ?? "",
+      },
+    });
+  } catch (error) {
+    console.warn("[notify] order_item_assigned:", error);
+  }
+}
+
 async function notifyOrderStatusChange(
   orderId: string,
   type: "order_completed" | "order_cancelled" | "order_in_progress",
@@ -436,6 +481,18 @@ export async function applyOrderPatchCommand(input: {
       }
       if (input.assignedToId !== undefined && !canAssignOrders(actor)) {
         throw new OrderCommandError("Хариуцагч солих эрх танд алга. Менежерт хандана уу.", 403, "ORDER_ASSIGN_FORBIDDEN");
+      }
+      if (
+        input.assignedToId !== undefined &&
+        input.assignedToId !== order.assignedToId &&
+        (await getOrderSettings(tx, actor.tenantId)).assignmentMode === "none"
+      ) {
+        throw new OrderCommandError(
+          "Засварчин сонгуулахгүй горимд мастер оноох боломжгүй. Тохиргооноос горимоо солино уу.",
+          422,
+          "ASSIGNMENT_DISABLED",
+          { assignedToId: "Засварчин оноох горим идэвхгүй." },
+        );
       }
       // Хариуцах мастер заавал — оноосон мастерыг арилгахгүй (сольж л болно).
       if (input.assignedToId === null && order.assignedToId) {

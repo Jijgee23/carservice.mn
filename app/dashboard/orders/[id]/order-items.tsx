@@ -13,6 +13,7 @@ import {
   cancelOrderItemAction,
   changeOrderItemPriceAction,
   changeOrderItemStatusAction,
+  setOrderItemAssigneeAction,
 } from "@/app/_actions/orders";
 import { ConfirmForm } from "@/app/_components/confirm-form";
 import { useOptionalToast } from "@/app/_components/toast";
@@ -51,6 +52,21 @@ export type OrderItemLite = {
   cancelledAt: string | null;
   cancelledByName: string | null;
   diagnosticReportId: string | null;
+  /** "item" горимд: мөрийн засварчин (null = толгойн мастер). */
+  assignedToId?: string | null;
+  assignedToName?: string | null;
+};
+
+/** "item" горим (ажил бүрт засварчин) — мөр бүрт засварчин харуулж/сонгуулна. */
+export type ItemAssignmentConfig = {
+  technicians: Array<{ id: string; name: string }>;
+  /** orders.assign эрхтэй — хэнийг ч оноож/сольж болно. */
+  canAssign: boolean;
+  currentUserId: string;
+  /** Мөрөнд засварчин сонгоогүй үед тооцогдох толгойн мастер. */
+  fallbackName: string | null;
+  /** Хуудсыг бүхэлд нь засах эрхгүй ч өөрийн мөрийн явцыг өөрчлөх эрхтэй (мөрийн засварчин). */
+  canChangeOwnStatus: boolean;
 };
 
 // Харуулах дараалал: Ажил → Оношилгоо → Сэлбэг → Хураамж
@@ -90,6 +106,7 @@ export function OrderItems({
   canViewHistory,
   orderStarted,
   paymentLocked = false,
+  assignment = null,
 }: {
   items: OrderItemLite[];
   orderId: string;
@@ -100,8 +117,14 @@ export function OrderItems({
   orderStarted: boolean;
   /** Төлөгдсөн төлбөртэй — үнэ засах, мөр цуцлахыг хаана (сервер ч хориглоно). */
   paymentLocked?: boolean;
+  /** "item" горимд л дамжуулна. */
+  assignment?: ItemAssignmentConfig | null;
 }) {
-  const showActionColumn = canEdit || canChangeStatus;
+  // Мөрийн засварчин хуудсыг засах эрхгүй ч өөрийн мөрийн явцыг өөрчилнө.
+  const canChangeRowStatus = (it: OrderItemLite) =>
+    canChangeStatus ||
+    Boolean(assignment?.canChangeOwnStatus && it.assignedToId === assignment.currentUserId);
+  const showActionColumn = canEdit || canChangeStatus || items.some(canChangeRowStatus);
   const cancelledCount = items.filter((i) => i.status === "CANCELLED").length;
   const [showHistory, setShowHistory] = useState(false);
   // Цуцлагдсан ажил/оношилгоо/сэлбэгийг шууд харуулахгүй — эрхтэй хэрэглэгч
@@ -267,6 +290,7 @@ export function OrderItems({
                   ? CHANGEABLE_STATUSES.filter((s) => s !== "COMPLETED")
                   : CHANGEABLE_STATUSES;
                 const showStatusBadge = g.kind !== "PART" || cancelled;
+                const rowCanChangeStatus = canChangeRowStatus(it);
                 return (
                   <tr
                     key={it.id}
@@ -316,6 +340,18 @@ export function OrderItems({
                           </span>
                         ) : null}
                       </div>
+                      {assignment && g.kind !== "PART" ? (
+                        <ItemAssignee
+                          item={it}
+                          config={assignment}
+                          editable={
+                            !cancelled &&
+                            (assignment.canAssign ||
+                              ((canEdit || it.assignedToId === assignment.currentUserId) &&
+                                (!it.assignedToId || it.assignedToId === assignment.currentUserId)))
+                          }
+                        />
+                      ) : null}
                       {cancelled && it.cancelledAt ? (
                         <div className="text-xs text-[var(--oc-muted3)] mt-0.5">
                           Цуцалсан: {it.cancelledByName ?? "—"} ·{" "}
@@ -348,7 +384,7 @@ export function OrderItems({
                     {showActionColumn ? (
                       <td className="pl-2.5 pr-[22px] py-3 border-b border-[var(--oc-line2)]">
                         <div className="flex items-center justify-end gap-1">
-                          {canChangeStatus &&
+                          {rowCanChangeStatus &&
                             g.kind !== "PART" &&
                             canChangeServiceItemStatus(status) ? (
                             <ItemStatusSelect
@@ -366,7 +402,7 @@ export function OrderItems({
                               }
                             />
                           ) : null}
-                          {completedLocked && !canChangeStatus ? (
+                          {completedLocked && !rowCanChangeStatus ? (
                             <span
                               title={COMPLETED_LOCKED_REASON}
                               className="text-[11px] text-[var(--oc-muted3)] cursor-not-allowed"
@@ -486,6 +522,78 @@ function ItemStatusSelect({
       </span>
     ) : null}
     </div>
+  );
+}
+
+/**
+ * Мөрийн засварчин: нэр (сонгоогүй бол толгойн мастер, бүдэг) ба эрхтэй бол
+ * жижиг select. orders.assign эрхгүй хүн зөвхөн өөрийгөө авах / өөрийгөө
+ * хасах боломжтой (сервер ч ижил дүрмээр шалгана).
+ */
+function ItemAssignee({
+  item,
+  config,
+  editable,
+}: {
+  item: OrderItemLite;
+  config: ItemAssignmentConfig;
+  editable: boolean;
+}) {
+  const [optimistic, setOptimistic] = useOptimistic(item.assignedToId ?? "");
+  const [pending, startTransition] = useTransition();
+  const toast = useOptionalToast();
+  const fallback = config.fallbackName ? `${config.fallbackName} (хуудасны мастер)` : "Сонгоогүй";
+  const options = config.canAssign
+    ? config.technicians
+    : config.technicians.filter((t) => t.id === config.currentUserId);
+  // Одоогийн засварчин жагсаалтад байхгүй (идэвхгүй болсон г.м) бол нэрийг нь хадгална.
+  const missingCurrent =
+    item.assignedToId && !options.some((t) => t.id === item.assignedToId)
+      ? { id: item.assignedToId, name: item.assignedToName ?? "—" }
+      : null;
+
+  if (!editable) {
+    return (
+      <div className="mt-1 text-xs text-[var(--oc-muted3)]">
+        Засварчин:{" "}
+        {item.assignedToName ? (
+          <span className="font-medium text-[var(--oc-ink2)]">{item.assignedToName}</span>
+        ) : (
+          <span>{fallback}</span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--oc-muted3)]">
+      Засварчин:
+      <select
+        value={optimistic}
+        disabled={pending}
+        aria-label={`"${item.description}" мөрийн засварчин`}
+        onChange={(e) => {
+          const next = e.target.value;
+          startTransition(async () => {
+            setOptimistic(next);
+            const fd = new FormData();
+            fd.set("itemId", item.id);
+            fd.set("assignedToId", next);
+            const result = await setOrderItemAssigneeAction(fd);
+            if (result?.error) toast?.error(result.error);
+          });
+        }}
+        className="h-7 max-w-[14rem] rounded-md border border-[var(--oc-line)] bg-[var(--oc-panel2)] px-1.5 text-xs text-[var(--oc-ink2)] disabled:opacity-60"
+      >
+        <option value="">{fallback}</option>
+        {missingCurrent ? <option value={missingCurrent.id}>{missingCurrent.name}</option> : null}
+        {options.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

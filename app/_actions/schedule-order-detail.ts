@@ -86,6 +86,7 @@ export async function getScheduleOrderDetail(
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
+          assignedToId: true,
           kind: true,
           description: true,
           quantity: true,

@@ -18,6 +18,23 @@ import {
 } from "@/lib/dashboard-focus-shared";
 import { RECEIVABLE_ORDER_SELECT, RECEIVABLE_ORDER_WHERE } from "@/lib/orders/order-receivable";
 import { prisma } from "@/lib/prisma";
+import { getOrderSettings } from "@/lib/orders/order-settings-server";
+
+type FocusPerson = { id: string; firstName: string; lastName: string };
+
+/** "item" горим: хуудсын идэвхтэй ажлын мөрүүдийн effective засварчид (давхардалгүй). */
+function orderParticipants(order: {
+  assignedTo: FocusPerson | null;
+  items: ReadonlyArray<{ status: string; kind: string; assignedTo?: FocusPerson | null }>;
+}): Array<FocusPerson | null> {
+  const people = new Map<string, FocusPerson | null>();
+  for (const it of order.items) {
+    if (it.status === "CANCELLED" || it.kind === "PART") continue;
+    const p = it.assignedTo ?? order.assignedTo;
+    people.set(p?.id ?? "", p);
+  }
+  return people.size > 0 ? [...people.values()] : [order.assignedTo];
+}
 
 /**
  * Loader-т хэрэгтэй хамгийн бага хэрэглэгч: вэбийн requireUser() болон API-ийн
@@ -132,7 +149,14 @@ export async function loadDashboardFocus(user: FocusUser, now = new Date()): Pro
             assignedTo: { select: { id: true, firstName: true, lastName: true } },
             customer: { select: { fullName: true, phone: true } },
             vehicle: { select: { plate: true, make: true, model: true } },
-            items: { select: { status: true, kind: true, diagnosticReportId: true } },
+            items: {
+              select: {
+                status: true,
+                kind: true,
+                diagnosticReportId: true,
+                assignedTo: { select: { id: true, firstName: true, lastName: true } },
+              },
+            },
           },
         })
       : Promise.resolve([]),
@@ -235,6 +259,7 @@ export async function loadDashboardFocus(user: FocusUser, now = new Date()): Pro
       work,
     }));
 
+  const assignmentMode = access.orders ? (await getOrderSettings(prisma, user.tenantId)).assignmentMode : "order";
   const monthCompleted = monthAgg?._count._all ?? 0;
   const monthRevenue = new Prisma.Decimal(monthAgg?._sum.totalAmount ?? 0);
 
@@ -253,7 +278,19 @@ export async function loadDashboardFocus(user: FocusUser, now = new Date()): Pro
       overdue: inProgress.filter((x) => x.overdue).length,
       unfilledDiagnostics: inProgress.reduce((sum, x) => sum + x.work.unfilledDiagnostics, 0),
       top,
-      workload: workloadByMaster(inProgress.map((x) => ({ assignedTo: x.order.assignedTo, overdue: x.overdue }))),
+      // "none" горимд мастерын ачаалал утгагүй; "item" горимд хуудсыг оролцсон
+      // засварчин бүрт (мөрийн засварчин ?? толгойн мастер) нэг удаа тоолно.
+      workload:
+        assignmentMode === "none"
+          ? []
+          : workloadByMaster(
+              inProgress.flatMap((x) =>
+                (assignmentMode === "item" ? orderParticipants(x.order) : [x.order.assignedTo]).map((assignedTo) => ({
+                  assignedTo,
+                  overdue: x.overdue,
+                })),
+              ),
+            ),
       monthCompleted,
       monthRevenue,
       monthAverage: monthCompleted > 0 ? monthRevenue.div(monthCompleted) : null,

@@ -1,3 +1,4 @@
+import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { RECEIVABLE_ORDER_WHERE } from "@/lib/orders/order-receivable";
 import { orderVinSearchClauses } from "@/lib/orders/order-list-query";
 import { formerPlate } from "@/lib/vehicle-plate";
@@ -170,6 +171,7 @@ export default async function OrdersPage({
 
   const canBulkEdit = canEdit(user, "orders");
   const canAssign = canAssignOrders(user);
+  const assignmentMode = (await getOrderSettings(prisma, user.tenantId)).assignmentMode;
 
   const { page, pageSize, skip, take } = getPageInfo(pageParam);
   const [orders, filteredTotal, counts, branches, customers, vehicles, employees] =
@@ -401,6 +403,7 @@ export default async function OrdersPage({
             currentUserId={user.id}
             sort={sort}
             hideBranches={hideBranches}
+            hideAssignee={assignmentMode === "none"}
             rowActions={{
               canRecordPayments: canCreate(user, "payments"),
               canChangeItemStatus: hasPermission(user, "orders.itemStatus"),

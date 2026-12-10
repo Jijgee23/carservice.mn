@@ -13,7 +13,7 @@ import {
   isCarriedAssigneeIneligible,
 } from "@/lib/appointments/appointment-assignee-label";
 import { internalPostpaidConflict } from "@/lib/orders/order-internal";
-import { buildChecklistSnapshot } from "@/lib/orders/order-settings";
+import { buildChecklistSnapshot, effectiveRequireAssignee } from "@/lib/orders/order-settings";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import {
   LINKABLE_APPOINTMENT_STATUSES,
@@ -161,9 +161,13 @@ export async function createOrderCommand(
         // same validateOrderAssignee below, so a no-longer-eligible stored
         // master is rejected with the standard assignee error, never silently
         // written.
-        const assignedToId = input.assignedToId ?? appointment?.assignedToId ?? null;
         const settings = await getOrderSettings(tx, input.tenantId);
-        if (!assignedToId && settings.requireAssignee) {
+        // «none» горим (засварчин сонгуулахгүй): хэнд ч оноохгүй — ирсэн
+        // утга, цагийн мастер, өөрийгөө оноох бүгдийг үл тооно.
+        const assignedToId = settings.assignmentMode === "none"
+          ? null
+          : input.assignedToId ?? appointment?.assignedToId ?? null;
+        if (!assignedToId && effectiveRequireAssignee(settings)) {
           throw new OrderCommandError(
             "Хариуцах мастер сонгоно уу.",
             422,

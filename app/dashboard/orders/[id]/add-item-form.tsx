@@ -45,6 +45,8 @@ export function AddItemForm({
   diagnosticTemplates,
   canChangePrice,
   onAdded,
+  technicians,
+  defaultAssigneeId = "",
 }: {
   orderId: string;
   // Байгууллагын өөрийн ажил/сэлбэг. Олдохгүй бол формоос нэгдсэн сангаас
@@ -62,6 +64,10 @@ export function AddItemForm({
   // дуудагч талд мэдэгдэж дахин татуулах боломж — order/[id]/page.tsx шиг
   // бүтэн серверийн хуудсанд revalidatePath өөрөө шинэчилдэг тул шаардлагагүй.
   onAdded?: () => void;
+  /** "item" горим: мөрийн засварчин сонгох жагсаалт (байхгүй бол сонгогч нуугдана). */
+  technicians?: Array<{ id: string; name: string }>;
+  /** Анхдагч засварчин ("" = хуудасны мастер). */
+  defaultAssigneeId?: string;
 }) {
   const hasLabor = services.some((s) => s.type === "LABOR");
   const hasDiag = diagnosticTemplates.length > 0;
@@ -78,6 +84,8 @@ export function AddItemForm({
   // Tab-г энд (key-гүй эцэгт) хадгална — нэмсний дараа/алдааны дараа
   // FormContent дахин mount болоход хэрэглэгчийн сонгосон tab алга болохгүй.
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Засварчны сонголтыг мөр нэмсний дараа ч хадгална (дараалан нэмэхэд).
+  const [assigneeId, setAssigneeId] = useState(defaultAssigneeId);
 
   const action = addOrderItemAction.bind(null, orderId);
   const [state, formAction, pending] = useActionState<
@@ -110,6 +118,9 @@ export function AddItemForm({
       services={services}
       diagnosticTemplates={diagnosticTemplates}
       canChangePrice={canChangePrice}
+      technicians={technicians}
+      assigneeId={assigneeId}
+      setAssigneeId={setAssigneeId}
     />
   );
 }
@@ -126,6 +137,9 @@ function FormContent({
   services,
   diagnosticTemplates,
   canChangePrice,
+  technicians,
+  assigneeId,
+  setAssigneeId,
 }: {
   formAction: (formData: FormData) => void;
   pending: boolean;
@@ -135,6 +149,9 @@ function FormContent({
   services: ServiceOption[];
   diagnosticTemplates: DiagnosticTemplateOption[];
   canChangePrice: boolean;
+  technicians?: Array<{ id: string; name: string }>;
+  assigneeId: string;
+  setAssigneeId: (id: string) => void;
 }) {
   const laborServices = useMemo(
     () => services.filter((s) => s.type === "LABOR"),
@@ -603,6 +620,26 @@ function FormContent({
             <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.quantity}</p>
           ) : null}
         </div>
+
+        {technicians && tab !== "part" ? (
+          <div className="sm:w-48">
+            <select
+              name="assignedToId"
+              value={assigneeId}
+              onChange={(e) => setAssigneeId(e.target.value)}
+              aria-label="Засварчин"
+              title="Энэ ажлыг гүйцэтгэх засварчин"
+              className="auth-input"
+            >
+              <option value="">Хуудасны мастер</option>
+              {technicians.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         <div className="sm:w-40">
           <div className="relative">

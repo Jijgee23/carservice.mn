@@ -23,10 +23,37 @@ export type ChecklistAnswer = { label: string; status: ChecklistStatus; note?: s
 export const PRINT_FORMATS = ["a4", "80mm"] as const;
 export type OrderPrintFormat = (typeof PRINT_FORMATS)[number];
 
+// Засварчин оноох горим:
+//   order — хуудсанд нэг «Хариуцах мастер» (анхдагч, өмнөх байдал);
+//   item  — ажил (мөр) бүрт засварчин; толгойн мастер заавал биш, мөрөнд
+//           сонгоогүй бол толгойн мастерыг тооцно (effective assignee);
+//   none  — засварчин сонгуулахгүй (ганц засварчинтай газар): assignedToId
+//           хоосон үлдэж, мастертай холбоотой UI/тайлан нуугдана.
+export const ASSIGNMENT_MODES = ["order", "item", "none"] as const;
+export type OrderAssignmentMode = (typeof ASSIGNMENT_MODES)[number];
+
+export const ASSIGNMENT_MODE_LABEL: Record<OrderAssignmentMode, string> = {
+  order: "Хуудсанд нэг засварчин",
+  item: "Ажил бүрт засварчин",
+  none: "Засварчин сонгуулахгүй",
+};
+
+export function isAssignmentMode(v: unknown): v is OrderAssignmentMode {
+  return (ASSIGNMENT_MODES as readonly unknown[]).includes(v);
+}
+
+/** «none» горимд хариуцагч заавал гэх шаардлага үйлчлэхгүй. */
+export function effectiveRequireAssignee(
+  s: Pick<OrderSettings, "assignmentMode" | "requireAssignee">,
+): boolean {
+  return s.assignmentMode !== "none" && s.requireAssignee;
+}
+
 export type OrderSettings = {
   numberPrefix: string;
   numberPadding: number;
   numberIncludeYear: boolean;
+  assignmentMode: OrderAssignmentMode;
   requireAssignee: boolean;
   requireMileage: boolean;
   requireSignature: boolean;
@@ -47,6 +74,7 @@ export const ORDER_SETTINGS_DEFAULTS: OrderSettings = {
   numberPrefix: "",
   numberPadding: 5,
   numberIncludeYear: false,
+  assignmentMode: "order",
   requireAssignee: true,
   requireMileage: false,
   requireSignature: false,
@@ -87,6 +115,7 @@ export function normalizeOrderSettings(row: Partial<Record<keyof OrderSettings, 
     numberPrefix: typeof row.numberPrefix === "string" ? row.numberPrefix : d.numberPrefix,
     numberPadding: int(row.numberPadding, d.numberPadding),
     numberIncludeYear: bool(row.numberIncludeYear, d.numberIncludeYear),
+    assignmentMode: isAssignmentMode(row.assignmentMode) ? row.assignmentMode : d.assignmentMode,
     requireAssignee: bool(row.requireAssignee, d.requireAssignee),
     requireMileage: bool(row.requireMileage, d.requireMileage),
     requireSignature: bool(row.requireSignature, d.requireSignature),
@@ -205,6 +234,7 @@ export function validateOrderSettings(
     numberPrefix,
     numberPadding,
     numberIncludeYear: boolField("numberIncludeYear"),
+    assignmentMode: "order",
     requireAssignee: boolField("requireAssignee"),
     requireMileage: boolField("requireMileage"),
     requireSignature: boolField("requireSignature"),
@@ -223,6 +253,9 @@ export function validateOrderSettings(
   const fmt = pick("printFormat");
   if ((PRINT_FORMATS as readonly unknown[]).includes(fmt)) value.printFormat = fmt as OrderPrintFormat;
   else errors.printFormat = "Хэвлэх хэмжээ буруу.";
+  const mode = pick("assignmentMode");
+  if (isAssignmentMode(mode)) value.assignmentMode = mode;
+  else errors.assignmentMode = "Засварчин оноох горим буруу.";
 
   if (value.requireChecklist && value.intakeChecklist.length === 0 && !errors.intakeChecklist) {
     errors.requireChecklist = "Шалгах жагсаалтад дор хаяж нэг мөр нэмнэ үү.";

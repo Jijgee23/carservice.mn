@@ -168,8 +168,10 @@ function makeFakeDb(
       },
     },
     serviceOrder: {
-      async count({ where }: { where: { assignedToId: string } }) {
-        return openOrdersByUser[where.assignedToId] ?? 0;
+      async count({ where }: { where: { OR: Array<{ assignedToId?: string }> } }) {
+        // Толгойн мастер эсвэл мөрийн засварчин — fake-д толгойн id-аар тоолно.
+        const id = where.OR.find((c) => c.assignedToId)?.assignedToId ?? "";
+        return openOrdersByUser[id] ?? 0;
       },
     },
     auditLog: {

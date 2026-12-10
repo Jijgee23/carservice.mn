@@ -665,7 +665,15 @@ export async function deleteEmployee(
   // assignedToId нь SetNull тул устгавал нээлттэй захиалга чимээгүй хуваарилалтгүй
   // үлдэнэ — эхлээд өөр ажилтанд шилжүүлэхийг шаардана.
   const openOrders = await db.serviceOrder.count({
-    where: { tenantId: actor.tenantId, assignedToId: target.id, status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
+    where: {
+      tenantId: actor.tenantId,
+      status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+      // Толгойн мастер эсвэл дуусаагүй ажлын мөрийн засварчин ("item" горим).
+      OR: [
+        { assignedToId: target.id },
+        { items: { some: { assignedToId: target.id, status: { in: ["PENDING", "IN_PROGRESS"] } } } },
+      ],
+    },
   });
   if (openOrders > 0) {
     return {

@@ -359,7 +359,10 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationDef> = 
     realm: "staff",
     build: (i) => ({
       title: `Танд засвар оноогдлоо${i.number ? ` №${i.number}` : ""}`,
-      body: [i.vehicle, i.customer].filter(Boolean).join(" · ") || "Засварын хуудсаа нээж үзнэ үү.",
+      // `item` — "item" горимд тодорхой ажлын мөрд оноогдсон үед.
+      body:
+        [i.item ? `Ажил: ${i.item}` : null, i.vehicle, i.customer].filter(Boolean).join(" · ") ||
+        "Засварын хуудсаа нээж үзнэ үү.",
       data: { type: "order_assigned", orderId: i.orderId ?? "" },
       // Нэг хүнд нэг захиалгыг дахин оноовол (өөр хүн → буцаж) шинэ мэдэгдэл
       // байх ёстой тул dedupeKey ашиглахгүй.

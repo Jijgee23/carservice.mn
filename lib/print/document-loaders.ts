@@ -59,7 +59,7 @@ export async function loadOrderDocument(input: {
       tenant: { select: { name: true, registerNumber: true, phone1: true, logoUrl: true } },
       items: {
         orderBy: { createdAt: "asc" },
-        select: { description: true, quantity: true, unitPrice: true, total: true, cancelledAt: true },
+        select: { description: true, quantity: true, unitPrice: true, total: true, cancelledAt: true, assignedToId: true, assignedTo: { select: { firstName: true, lastName: true } } },
       },
     },
   });
@@ -82,7 +82,8 @@ export async function loadOrderDocument(input: {
     tenant: order.tenant,
     branch: hideBranches ? { ...order.branch, name: "" } : order.branch,
     order,
-    master: order.assignedTo,
+    // "none" горимд мастерыг хэвлэхгүй.
+    master: orderSettings.assignmentMode === "none" ? null : order.assignedTo,
     template: {
       headerNote: orderSettings.printHeaderNote,
       footerNote: orderSettings.printFooterNote,
@@ -91,7 +92,16 @@ export async function loadOrderDocument(input: {
     },
     customer: order.customer,
     vehicle: order.vehicle,
-    items: order.items,
+    // "item" горим: мөрийн засварчныг нэрийн ард (баганын бүтэц өөрчлөхгүй).
+    items:
+      orderSettings.assignmentMode === "item"
+        ? order.items.map((it) => ({
+            ...it,
+            description: it.assignedTo
+              ? `${it.description} — ${it.assignedTo.lastName ? `${it.assignedTo.lastName.charAt(0)}. ` : ""}${it.assignedTo.firstName}`
+              : it.description,
+          }))
+        : order.items,
     payments,
     accounts,
   });

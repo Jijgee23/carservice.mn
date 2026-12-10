@@ -365,8 +365,9 @@ Res:  200 { "order": {...} }   // list-ийн isPostpaid, paidInFullBeforeComple
         </Endpoint>
 
         <Endpoint method="POST" path="/api/v1/orders/[id]/items" auth="bearer" bearerLabel={BEARER} tags={["Эрх: orders.edit", "Багц идэвхтэй байх шаардлагатай"]} title="Засварын хуудсанд ажил/сэлбэг/оношилгооны мөр нэмэх (каталогоос үнэ/нэр автоматаар татагдана).">
-          <Code>{`Req:  { "serviceId": "..." | "diagnosticTemplateId": "...", "kind": "LABOR|DIAGNOSTIC|PART|FEE", "description": "...", "quantity": 1, "unitPrice": 0 }
-Res:  201 { "item": { "id": "...", "kind": "...", "description": "...", "quantity": 1, "unitPrice": 0, "total": 0, "serviceId": "...", "status": "PENDING" } }
+          <Code>{`Req:  { "serviceId": "..." | "diagnosticTemplateId": "...", "kind": "LABOR|DIAGNOSTIC|PART|FEE", "description": "...", "quantity": 1, "unitPrice": 0,
+        "assignedToId"?: "..." }   // зөвхөн assignmentMode="item" үед (бусад горимд 422 ITEM_ASSIGNMENT_DISABLED); orders.assign эрхгүй бол зөвхөн өөрийгөө
+Res:  201 { "item": { "id": "...", "kind": "...", "description": "...", "quantity": 1, "unitPrice": 0, "total": 0, "serviceId": "...", "status": "PENDING", "assignedToId": null } }
 404  { "error": "Засварын хуудас олдсонгүй." }
 422  { "error": "Дууссан эсвэл цуцлагдсан засварын хуудсанд мөр нэмэх боломжгүй." }
 422  { "error": "Хүсэлт буруу.", "fieldErrors": { "quantity": "Үлдэгдэл хүрэхгүй байна." } }`}</Code>
@@ -374,7 +375,10 @@ Res:  201 { "item": { "id": "...", "kind": "...", "description": "...", "quantit
 
         <Endpoint method="PATCH" path="/api/v1/orders/[id]/items/[itemId]" auth="bearer" bearerLabel={BEARER} tags={["Эрх: orders.edit", "Багц идэвхтэй байх шаардлагатай"]} title="Засварын хуудасны мөр засах.">
           <Code>{`Req:  { "kind": "...", "description": "...", "quantity": 1, "unitPrice": 0 }  // бүгд заавал биш
+      { "assignedToId": "..." | null }   // "item" горимд мөрийн засварчин солих — ГАНЦААРАА илгээнэ (null = хуудасны мастер).
+                                         // Эрх: хуудсыг засах эрхтэй эсвэл тухайн мөрд өөрөө оноогдсон; бусдыг оноох/хасахад orders.assign.
 Res:  200 { "item": {...} }
+422  { "error": "Ажил бүрт засварчин оноох горим идэвхгүй байна.", "code": "ITEM_ASSIGNMENT_DISABLED" }
 404  { "error": "Засварын хуудас олдсонгүй." } | { "error": "Мөр олдсонгүй." }
 422  { "error": "Дууссан эсвэл цуцлагдсан засварын хуудасны мөрийг засах боломжгүй." }
 422  { "error": "Цуцлагдсан мөрийг засах боломжгүй." }

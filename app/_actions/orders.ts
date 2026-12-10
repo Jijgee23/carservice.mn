@@ -22,6 +22,7 @@ import {
 import { parseDurationInput } from "@/lib/category-duration";
 import { parseIntakeInput } from "@/lib/orders/order-intake-server";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
+import { effectiveRequireAssignee } from "@/lib/orders/order-settings";
 import {
   closeOpenOrderTimeBooking,
   openOrderTimeBooking,
@@ -86,6 +87,7 @@ import {
   changeOrderItemPriceCommand,
   changeOrderItemStatusCommand,
   completeAllOrderItemsCommand,
+  setOrderItemAssigneeCommand,
 } from "@/lib/orders/order-item-commands";
 import {
   reviseExpectedFinishCommand,
@@ -378,15 +380,18 @@ export async function createOrderAction(
     Object.assign(errors, parsed.errors);
     plateIntake = parsed.input;
   }
-  if (!canAssignOrders(user)) {
+  // Хариуцагч заавал эсэх, оноох горим — tenant-ийн тохиргоо (command дахин шалгана).
+  const orderSettings = await getOrderSettings(prisma, user.tenantId);
+  if (orderSettings.assignmentMode === "none") {
+    // Засварчин сонгуулахгүй горим: хэнд ч оноохгүй.
+    data.assignedToId = null;
+  } else if (!canAssignOrders(user)) {
     if (data.assignedToId && data.assignedToId !== user.id) {
       return { ok: false, message: "Зөвхөн өөрийгөө хариуцагчаар оноож болно." };
     }
     data.assignedToId = user.id;
   }
-  // Хариуцагч заавал эсэх — tenant-ийн тохиргоо (command дахин шалгана).
-  const orderSettings = await getOrderSettings(prisma, user.tenantId);
-  if (!data.assignedToId && orderSettings.requireAssignee) errors.assignedToId = "Хариуцах мастер сонгоно уу.";
+  if (!data.assignedToId && effectiveRequireAssignee(orderSettings)) errors.assignedToId = "Хариуцах мастер сонгоно уу.";
   // QA #14: хүлээн авах хэсэг зөвхөн энд (үүсгэх үед) бичигдэнэ; update нь
   // OrderInput-оор дамждаг тул түүнийг хэзээ ч өөрчлөхгүй.
   const { intake, error: intakeError } = await parseIntakeInput(formData, user.tenantId, user.id);
@@ -787,6 +792,9 @@ export async function updateOrderAction(
   if (!existing) {
     return { ok: false, message: "Засварын хуудас олдсонгүй." };
   }
+  // «none» горимд форм мастер илгээхгүй — одоогийн утгыг хэвээр үлдээнэ.
+  const assignmentNone = (await getOrderSettings(prisma, user.tenantId)).assignmentMode === "none";
+  if (assignmentNone) data.assignedToId = existing.assignedToId;
   if (!canAssignOrders(user) && data.assignedToId !== existing.assignedToId) {
     return { ok: false, message: "Хариуцагч солих эрх танд алга. Менежерт хандана уу." };
   }
@@ -841,6 +849,7 @@ export async function updateOrderAction(
         if (!fresh || (scope && fresh.branchId !== scope)) {
           throw new OrderActionValidationError("Засварын хуудас олдсонгүй.");
         }
+        if (assignmentNone) data.assignedToId = fresh.assignedToId;
         if (isOrderLocked(fresh.status as OrderStatus)) {
           throw new OrderActionValidationError(
             "Дууссан / цуцлагдсан засварын хуудасны мэдээллийг засаж болохгүй.",
@@ -854,7 +863,7 @@ export async function updateOrderAction(
         }
         // Хариуцах мастер заавал: оноосон мастерыг арилгахгүй; оноох эрхтэй бол
         // мастергүй хуучин хуудсанд ч сонгуулна.
-        if (!data.assignedToId && (fresh.assignedToId || canAssignOrders(user))) {
+        if (!assignmentNone && !data.assignedToId && (fresh.assignedToId || canAssignOrders(user))) {
           throw new OrderActionValidationError("Хариуцах мастер сонгоно уу.", { assignedToId: "Хариуцах мастер сонгоно уу." });
         }
         // Хариуцагч эсвэл салбар өөрчлөгдсөн үед л шалгана — эс бөгөөс дараа нь
@@ -1359,7 +1368,7 @@ export async function addOrderItemAction(orderId: string, _prev: OrderActionStat
       if (!adopted.ok) return { ok: false, fieldErrors: { serviceId: adopted.message } };
       serviceId = adopted.serviceId;
     }
-    const created = await addOrderItemCommand({ actor: user, orderId, kind: s(formData, "kind") as ItemKind, description: s(formData, "description"), quantity, unitPrice, serviceId, diagnosticTemplateId });
+    const created = await addOrderItemCommand({ actor: user, orderId, kind: s(formData, "kind") as ItemKind, description: s(formData, "description"), quantity, unitPrice, serviceId, diagnosticTemplateId, assignedToId: s(formData, "assignedToId") || null });
     revalidatePath(`/dashboard/orders/${orderId}`);
     // Stock changes for goods/part lines; labor/diagnostic lines change the
     // service's "used" count (delete/archive gating). Narrow, non-layout paths only.
@@ -1387,6 +1396,21 @@ export async function cancelOrderItemAction(formData: FormData): Promise<Confirm
   } catch (e) {
     return orderConfirmError(e);
   }
+}
+
+/** "item" горим: ажлын мөрийн засварчныг солих (хоосон = толгойн мастер). */
+export async function setOrderItemAssigneeAction(formData: FormData): Promise<ConfirmActionResult> {
+  const user = await authorize("edit");
+  const itemId = s(formData, "itemId");
+  if (!itemId) return;
+  const orderId = s(formData, "orderId") || await resolveOrderIdForItem(user, itemId);
+  if (!orderId) return;
+  try {
+    await setOrderItemAssigneeCommand({ actor: user, orderId, itemId, assignedToId: s(formData, "assignedToId") || null });
+  } catch (e) {
+    return orderConfirmError(e);
+  }
+  revalidatePath(`/dashboard/orders/${orderId}`);
 }
 
 export async function changeOrderItemStatusAction(formData: FormData): Promise<ConfirmActionResult> {

@@ -34,6 +34,7 @@ const FIXTURE: ReportData = {
   completedCount: 12,
   avgTicket: 104_166.67,
   activeCount: 3,
+  assignmentMode: "order",
   statusRows: [
     { status: "SCHEDULED", label: "Товлогдсон", count: 2, pct: 20 },
     { status: "IN_PROGRESS", label: "Хийгдэж байгаа", count: 1, pct: 10 },

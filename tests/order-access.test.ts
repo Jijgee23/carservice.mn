@@ -43,10 +43,28 @@ test("own view/edit only matches assigned orders", () => {
   const me = user(["orders.viewOwn", "orders.editOwn"]);
   assert.equal(orderViewScope(me), "own");
   assert.equal(orderEditScope(me), "own");
-  assert.deepEqual(orderReadWhere(me), { assignedToId: "u1" });
+  // Толгойн мастер ЭСВЭЛ ("item" горимд) ажлын мөрийн засварчин.
+  assert.deepEqual(orderReadWhere(me), {
+    OR: [{ assignedToId: "u1" }, { items: { some: { assignedToId: "u1" } } }],
+  });
   assert.equal(canViewOrder(me, order("u1")), true);
   assert.equal(canViewOrder(me, order(null)), false);
   assert.equal(canEditOrder(me, order("other")), false);
+});
+
+test("item assignee: can view the order and change only own line status", () => {
+  const me = user(["orders.viewOwn", "orders.editOwn", "orders.itemStatus"]);
+  const lineOrder = { assignedToId: "other", items: [{ assignedToId: "u1" }, { assignedToId: null }] };
+  assert.equal(canViewOrder(me, lineOrder), true);
+  assert.equal(canViewOrder(me, { assignedToId: "other", items: [{ assignedToId: "x" }] }), false);
+  // Хуудсыг бүхэлд нь засах эрхгүй хэвээр.
+  assert.equal(canEditOrder(me, lineOrder), false);
+  assert.equal(canChangeOrderItemStatus(me, lineOrder, { assignedToId: "u1" }), true);
+  assert.equal(canChangeOrderItemStatus(me, lineOrder, { assignedToId: null }), false);
+  assert.equal(canChangeOrderItemStatus(me, lineOrder), false);
+  // itemStatus эрхгүй бол өөрийн мөрийг ч өөрчлөхгүй.
+  const noStatus = user(["orders.viewOwn", "orders.editOwn"]);
+  assert.equal(canChangeOrderItemStatus(noStatus, lineOrder, { assignedToId: "u1" }), false);
 });
 
 test("legacy view/edit permissions remain branch-wide", () => {

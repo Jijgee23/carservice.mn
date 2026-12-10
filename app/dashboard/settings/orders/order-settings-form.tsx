@@ -16,6 +16,8 @@ import {
   NUMBER_PREFIX_MAX,
   PRINT_FOOTER_NOTE_MAX,
   PRINT_HEADER_NOTE_MAX,
+  ASSIGNMENT_MODES,
+  ASSIGNMENT_MODE_LABEL,
   formatOrderNumber,
   type ChecklistItemDef,
   type OrderSettings,
@@ -85,6 +87,12 @@ function Toggle({
     </div>
   );
 }
+
+const ASSIGNMENT_MODE_HINT: Record<OrderSettings["assignmentMode"], string> = {
+  order: "Засварын хуудас бүрт нэг хариуцах мастер сонгоно.",
+  item: "Ажил (мөр) бүрт гүйцэтгэх засварчин сонгоно. Сонгоогүй мөрийг хуудасны мастер гүйцэтгэсэн гэж тооцно.",
+  none: "Ганц засварчинтай газарт. Засварчин сонгох талбар, мастерын тайлан харагдахгүй.",
+};
 
 let tmpSeq = 0;
 const tmpId = () => `new${Date.now().toString(36)}${(tmpSeq++).toString(36)}`;
@@ -193,8 +201,50 @@ export function OrderSettingsForm({
       </Section>
 
       <Section index={2} title="Нээх үеийн шаардлага" description="Засварын хуудас нээхэд заавал бөглөх зүйлс (вэб болон апп хоёуланд).">
+        <div className="mb-4">
+          <div className="text-xs font-medium text-[var(--oc-muted2)] mb-2">Засварчин оноох</div>
+          <div role="radiogroup" aria-label="Засварчин оноох" className="grid gap-3 sm:grid-cols-3">
+            {ASSIGNMENT_MODES.map((m) => {
+              const active = s.assignmentMode === m;
+              return (
+                <label
+                  key={m}
+                  className={`flex items-start gap-3 p-3.5 rounded-[10px] border cursor-pointer transition-colors ${
+                    active
+                      ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.08]"
+                      : "border-[var(--oc-line)] bg-[var(--oc-panel2)] hover:border-[var(--oc-line2)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="assignmentModeRadio"
+                    checked={active}
+                    onChange={() => set("assignmentMode", m)}
+                    className="mt-0.5 accent-[var(--oc-accent)]"
+                  />
+                  <span className="flex-1">
+                    <span className="block text-sm font-medium text-[var(--oc-ink2)]">{ASSIGNMENT_MODE_LABEL[m]}</span>
+                    <span className="block text-xs text-[var(--oc-muted3)] mt-0.5">{ASSIGNMENT_MODE_HINT[m]}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {fe.assignmentMode ? <p className="mt-1 text-xs text-red-400 light:text-red-600">{fe.assignmentMode}</p> : null}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Toggle checked={s.requireAssignee} onChange={(v) => set("requireAssignee", v)} title="Хариуцагч заавал" description="Нээхдээ хариуцах мастерыг сонгоно." />
+          {s.assignmentMode !== "none" ? (
+            <Toggle
+              checked={s.requireAssignee}
+              onChange={(v) => set("requireAssignee", v)}
+              title="Хариуцагч заавал"
+              description={
+                s.assignmentMode === "item"
+                  ? "Нээхдээ хуудасны хариуцах мастерыг сонгоно (ажил бүрийн засварчин тусдаа)."
+                  : "Нээхдээ хариуцах мастерыг сонгоно."
+              }
+            />
+          ) : null}
           <Toggle checked={s.requireMileage} onChange={(v) => set("requireMileage", v)} title="Гүйлт (км) заавал" description="Хүлээн авах үеийн одометрийн заалт." />
           <Toggle checked={s.requireSignature} onChange={(v) => set("requireSignature", v)} title="Үйлчлүүлэгчийн гарын үсэг заавал" />
           <Toggle

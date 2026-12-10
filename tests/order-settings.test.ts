@@ -220,3 +220,21 @@ test("create command enforces intake requirements inside the transaction", () =>
   }
   assert.match(src, /const intakeChecklist = assertIntakeRequirements\(settings, input\.intake \?\? null, input\.intakeChecklist\);/);
 });
+
+test("assignmentMode: default order, validated, none disables requireAssignee", async () => {
+  const { ORDER_SETTINGS_DEFAULTS, normalizeOrderSettings, validateOrderSettings, effectiveRequireAssignee } =
+    await import("../lib/orders/order-settings");
+  assert.equal(ORDER_SETTINGS_DEFAULTS.assignmentMode, "order");
+  assert.equal(normalizeOrderSettings({ assignmentMode: "item" }).assignmentMode, "item");
+  assert.equal(normalizeOrderSettings({ assignmentMode: "bogus" }).assignmentMode, "order");
+  const ok = validateOrderSettings({ assignmentMode: "none" });
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.value.assignmentMode, "none");
+    assert.equal(effectiveRequireAssignee(ok.value), false);
+  }
+  const bad = validateOrderSettings({ assignmentMode: "x" });
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.ok(bad.fieldErrors.assignmentMode);
+  assert.equal(effectiveRequireAssignee({ assignmentMode: "item", requireAssignee: true }), true);
+});

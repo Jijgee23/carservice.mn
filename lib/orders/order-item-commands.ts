@@ -3,6 +3,7 @@ import { PAID_PAYMENT_LOCKED_ITEM_MESSAGE } from "@/lib/cash/locked-copy";
 import { findLockedPaymentIds } from "@/lib/cash/session-attach";
 import { logAudit } from "@/lib/audit";
 import {
+  canAssignOrders,
   canChangeOrderItemPrice,
   canChangeOrderItemStatus,
   canEditOrder,
@@ -21,7 +22,14 @@ import {
   type OrderStatus,
   type ServiceItemStatus,
 } from "@/lib/orders";
-import { isOrderBranchInScope, type OrderCommandActor, OrderCommandError } from "@/lib/orders/order-commands";
+import {
+  isOrderBranchInScope,
+  notifyOrderItemAssigned,
+  type OrderCommandActor,
+  OrderCommandError,
+  validateOrderAssignee,
+} from "@/lib/orders/order-commands";
+import { getOrderSettings } from "@/lib/orders/order-settings-server";
 
 export const MAX_ITEM_QUANTITY = new Prisma.Decimal(1_000_000);
 export const MAX_ITEM_UNIT_PRICE = new Prisma.Decimal(1_000_000_000);
@@ -227,6 +235,7 @@ function orderItemSelect() {
     serviceId: true,
     diagnosticTemplateId: true,
     diagnosticReportId: true,
+    assignedToId: true,
   } as const;
 }
 
@@ -239,10 +248,12 @@ export async function addOrderItemCommand(input: {
   unitPrice?: Prisma.Decimal | null;
   serviceId?: string | null;
   diagnosticTemplateId?: string | null;
+  /** "item" горимд л: мөрийн засварчин (null/байхгүй = толгойн мастер). */
+  assignedToId?: string | null;
   scope?: string | null;
 }) {
   const { actor, orderId, scope } = input;
-  return withOrderTransaction(actor.tenantId, orderId, {
+  const result = await withOrderTransaction(actor.tenantId, orderId, {
     id: true,
     branchId: true,
     status: true,
@@ -251,6 +262,9 @@ export async function addOrderItemCommand(input: {
     const order = raw as ItemOrder | null;
     if (!order) throw new OrderCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
     assertOrderItemAccess(actor, order, scope);
+    const assignedToId = input.assignedToId
+      ? await assertItemAssignee(tx, actor, order, input.assignedToId)
+      : null;
 
     let kind = input.kind;
     let description = input.description?.trim() ?? "";
@@ -310,6 +324,8 @@ export async function addOrderItemCommand(input: {
           kind,
           unitPrice,
           status: { in: ["PENDING", "IN_PROGRESS"] },
+          // Өөр засварчинд оноогдсон мөртэй нэгтгэхгүй.
+          assignedToId,
         },
         orderBy: { createdAt: "asc" },
         select: { id: true, description: true, quantity: true, total: true },
@@ -343,7 +359,7 @@ export async function addOrderItemCommand(input: {
       }
     }
 
-    const data = { kind, description, quantity: input.quantity, unitPrice, serviceId, diagnosticTemplateId };
+    const data = { kind, description, quantity: input.quantity, unitPrice, serviceId, diagnosticTemplateId, assignedToId };
     assertItemValues(data);
     const total = roundItemTotal(input.quantity, unitPrice);
     const item = await tx.serviceItem.create({
@@ -357,7 +373,7 @@ export async function addOrderItemCommand(input: {
       entityId: orderId,
       action: "ITEM_ADDED",
       summary: `${kind} · ${description} × ${input.quantity.toString()} @ ${unitPrice.toString()}`,
-      after: { itemId: item.id, kind, description, quantity: input.quantity.toString(), unitPrice: unitPrice.toString(), total: total.toString(), serviceId, diagnosticTemplateId },
+      after: { itemId: item.id, kind, description, quantity: input.quantity.toString(), unitPrice: unitPrice.toString(), total: total.toString(), serviceId, diagnosticTemplateId, ...(assignedToId ? { assignedToId } : {}) },
     }, tx);
     if (isGoods && serviceId) {
       const updated = await tx.service.update({ where: { id: serviceId }, data: { stock: { decrement: input.quantity } }, select: { stock: true } });
@@ -367,6 +383,90 @@ export async function addOrderItemCommand(input: {
     await recomputeOrderTotal(tx, orderId);
     return item;
   });
+  if (result.assignedToId) {
+    await notifyOrderItemAssigned(orderId, result.description, result.assignedToId, actor.id);
+  }
+  return result;
+}
+
+/**
+ * "item" горимд мөрийн засварчныг шалгана: горим идэвхтэй, оноох эрхтэй
+ * (эсвэл өөрийгөө), салбарт оноогдох боломжтой ажилтан.
+ */
+async function assertItemAssignee(
+  tx: PrismaTransactionClient,
+  actor: OrderCommandActor,
+  order: ItemOrder,
+  assigneeId: string,
+): Promise<string> {
+  const settings = await getOrderSettings(tx, actor.tenantId);
+  if (settings.assignmentMode !== "item") {
+    throw new OrderCommandError(
+      "Ажил бүрт засварчин оноох горим идэвхгүй байна.",
+      422,
+      "ITEM_ASSIGNMENT_DISABLED",
+      { assignedToId: "Ажил бүрт засварчин оноох горим идэвхгүй." },
+    );
+  }
+  if (assigneeId !== actor.id && !canAssignOrders(actor)) {
+    throw new OrderCommandError("Зөвхөн өөрийгөө засварчнаар оноож болно.", 403, "ORDER_ASSIGN_FORBIDDEN");
+  }
+  await validateOrderAssignee(tx, { tenantId: actor.tenantId, assigneeId, orderBranchId: order.branchId });
+  return assigneeId;
+}
+
+/**
+ * "item" горим: ажлын мөрийн засварчныг солих / арилгах (null = толгойн
+ * мастерыг тооцно). Цуцлагдсан мөр болон түгжигдсэн хуудсанд хориглоно.
+ * Засах эрх: хуудсыг засах эрхтэй, эсвэл тухайн мөрд өөрөө оноогдсон.
+ */
+export async function setOrderItemAssigneeCommand(input: {
+  actor: OrderCommandActor;
+  orderId: string;
+  itemId: string;
+  assignedToId: string | null;
+  scope?: string | null;
+}) {
+  const { actor, orderId, itemId, scope } = input;
+  const result = await withOrderTransaction(actor.tenantId, orderId, { id: true, branchId: true, status: true, assignedToId: true }, async (tx, raw) => {
+    const order = raw as ItemOrder | null;
+    if (!order) throw new OrderCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
+    if (!isOrderBranchInScope(actor, order.branchId, scope)) throw new OrderCommandError("Зөвхөн өөрийн салбарын засварын хуудсыг удирдана.", 404, "ORDER_OUT_OF_SCOPE");
+    if (isOrderLocked(order.status)) throw new OrderCommandError("Дууссан / цуцлагдсан засварын хуудсанд мөрийн мэдээлэл өөрчлөх боломжгүй.", 422, "ORDER_LOCKED");
+    const existing = await tx.serviceItem.findFirst({ where: { id: itemId, orderId }, select: orderItemSelect() });
+    if (!existing) throw new OrderCommandError("Мөр олдсонгүй.", 404, "ITEM_NOT_FOUND");
+    if (!canEditOrder(actor, order) && existing.assignedToId !== actor.id) {
+      throw new OrderCommandError("Танд энэ засварын хуудсыг засах эрх байхгүй.", 403, "ORDER_EDIT_FORBIDDEN");
+    }
+    if (existing.status === "CANCELLED") throw new OrderCommandError("Цуцлагдсан мөрийг өөрчлөх боломжгүй.", 422, "ITEM_CANCELLED");
+    if (existing.assignedToId === input.assignedToId) return { item: existing, changed: false };
+    if (input.assignedToId) {
+      await assertItemAssignee(tx, actor, order, input.assignedToId);
+    } else if (existing.assignedToId !== actor.id && !canAssignOrders(actor)) {
+      // Бусдын оноолтыг арилгах нь оноолт солихтой адил эрх шаардана.
+      throw new OrderCommandError("Засварчин солих эрх танд алга. Менежерт хандана уу.", 403, "ORDER_ASSIGN_FORBIDDEN");
+    }
+    const item = await tx.serviceItem.update({
+      where: { id: itemId },
+      data: { assignedToId: input.assignedToId },
+      select: orderItemSelect(),
+    });
+    await logAudit({
+      tenantId: actor.tenantId,
+      userId: actor.id,
+      entity: "ServiceOrder",
+      entityId: orderId,
+      action: "ITEM_UPDATED",
+      summary: `Мөрийн засварчин: ${existing.description}`,
+      before: { itemId, assignedToId: existing.assignedToId },
+      after: { itemId, assignedToId: input.assignedToId },
+    }, tx);
+    return { item, changed: true };
+  });
+  if (result.changed && result.item.assignedToId) {
+    await notifyOrderItemAssigned(orderId, result.item.description, result.item.assignedToId, actor.id);
+  }
+  return result.item;
 }
 
 /**
@@ -455,7 +555,6 @@ export async function patchOrderItemCommand(input: {
     if (!isOrderBranchInScope(actor, order.branchId, scope)) throw new OrderCommandError("Зөвхөн өөрийн салбарын засварын хуудсыг удирдана.", 404, "ORDER_OUT_OF_SCOPE");
     if (isOrderLocked(order.status)) throw new OrderCommandError("Дууссан / цуцлагдсан засварын хуудсанд мөрийн мэдээлэл өөрчлөх боломжгүй.", 422, "ORDER_LOCKED");
     if (hasDetails && !canEditOrder(actor, order)) throw new OrderCommandError("Танд энэ засварын хуудсыг засах эрх байхгүй.", 403, "ORDER_EDIT_FORBIDDEN");
-    if (hasStatus && !canChangeOrderItemStatus(actor, order)) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
     if (hasStatus) assertOrderInProgressForItemStatus(order.status);
     if (hasPrice && !canChangeOrderItemPrice(actor, order)) throw new OrderCommandError("Танд үйлчилгээний мөрийн үнэ өөрчлөх эрх байхгүй.", 403, "ITEM_PRICE_FORBIDDEN");
 
@@ -464,6 +563,7 @@ export async function patchOrderItemCommand(input: {
       select: { ...orderItemSelect(), service: { select: { type: true } } },
     });
     if (!existing) throw new OrderCommandError("Мөр олдсонгүй.", 404, "ITEM_NOT_FOUND");
+    if (hasStatus && !canChangeOrderItemStatus(actor, order, existing)) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
     if (!hasDetails && !hasPrice && !hasStatus) return existing;
     if (existing.status === "CANCELLED") throw new OrderCommandError("Цуцлагдсан мөрийг өөрчлөх боломжгүй.", 422, "ITEM_CANCELLED");
     const priceChanged = hasPrice && !input.unitPrice!.equals(existing.unitPrice);
@@ -556,12 +656,12 @@ export async function changeOrderItemStatusCommand(input: { actor: OrderCommandA
   return withOrderTransaction(actor.tenantId, orderId, { id: true, branchId: true, status: true, assignedToId: true }, async (tx, raw) => {
     const order = raw as ItemOrder | null;
     if (!order) throw new OrderCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
-    if (!canChangeOrderItemStatus(actor, order)) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
+    const item = await tx.serviceItem.findFirst({ where: { id: itemId, orderId }, select: { id: true, kind: true, status: true, startedAt: true, diagnosticReportId: true, assignedToId: true } });
+    if (!item) throw new OrderCommandError("Мөр олдсонгүй.", 404, "ITEM_NOT_FOUND");
+    if (!canChangeOrderItemStatus(actor, order, item)) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
     if (!isOrderBranchInScope(actor, order.branchId, scope)) throw new OrderCommandError("Зөвхөн өөрийн салбарын засварын хуудсыг удирдана.", 404, "ORDER_OUT_OF_SCOPE");
     assertOrderInProgressForItemStatus(order.status);
     if (isOrderLocked(order.status)) throw new OrderCommandError("Дууссан засварын хуудсанд мөрийн явцыг өөрчлөх боломжгүй.", 422, "ORDER_LOCKED");
-    const item = await tx.serviceItem.findFirst({ where: { id: itemId, orderId }, select: { id: true, kind: true, status: true, startedAt: true, diagnosticReportId: true } });
-    if (!item) throw new OrderCommandError("Мөр олдсонгүй.", 404, "ITEM_NOT_FOUND");
     if (!canChangeServiceItemStatus(item.status)) throw new OrderCommandError("Цуцлагдсан мөрийн явцыг өөрчлөх боломжгүй.", 422, "ITEM_CANCELLED");
     if (nextStatus === item.status && item.status === "COMPLETED") return tx.serviceItem.findFirstOrThrow({ where: { id: itemId }, select: orderItemSelect() });
     assertCompletedItemStatusChange(item);
@@ -585,11 +685,13 @@ export async function completeAllOrderItemsCommand(input: { actor: OrderCommandA
   return withOrderTransaction(actor.tenantId, orderId, { id: true, branchId: true, status: true, assignedToId: true }, async (tx, raw) => {
     const order = raw as ItemOrder | null;
     if (!order) throw new OrderCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
-    if (!canChangeOrderItemStatus(actor, order)) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
+    // Хуудсыг бүхэлд нь засах эрхгүй ч мөрийн засварчин бол зөвхөн өөрийн мөрүүдээ дуусгана.
+    const wholeOrder = canChangeOrderItemStatus(actor, order);
+    if (!wholeOrder && !canChangeOrderItemStatus(actor, order, { assignedToId: actor.id })) throw new OrderCommandError("Танд үйлчилгээний мөрийн явц өөрчлөх эрх байхгүй.", 403, "ITEM_STATUS_FORBIDDEN");
     if (!isOrderBranchInScope(actor, order.branchId, scope)) throw new OrderCommandError("Зөвхөн өөрийн салбарын засварын хуудсыг удирдана.", 404, "ORDER_OUT_OF_SCOPE");
     assertOrderInProgressForItemStatus(order.status);
     const items = await tx.serviceItem.findMany({
-      where: { orderId, status: { in: ["PENDING", "IN_PROGRESS"] }, kind: { in: ["LABOR", "DIAGNOSTIC"] } },
+      where: { orderId, status: { in: ["PENDING", "IN_PROGRESS"] }, kind: { in: ["LABOR", "DIAGNOSTIC"] }, ...(wholeOrder ? {} : { assignedToId: actor.id }) },
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, status: true, startedAt: true, diagnosticReportId: true },
     });

@@ -281,6 +281,7 @@ export default async function NewOrderPage({
           simplified={user.tenant.plan === "FREE"}
           hideBranches={hideBranches}
           requireAssignee={orderSettings.requireAssignee}
+          assignmentMode={orderSettings.assignmentMode}
           intakeRules={{
             requireMileage: orderSettings.requireMileage,
             requireSignature: orderSettings.requireSignature,

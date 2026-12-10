@@ -245,9 +245,14 @@ export default async function ReportsPage({
           )}
         </section>
 
+        {data.assignmentMode === "none" ? null : (
         <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-6">
           <h2 className="font-semibold text-[var(--oc-ink)] mb-1">Мастер / Менежер</h2>
-          <p className="text-xs text-[var(--oc-muted3)] mb-5">Хариуцсан засварын хуудасны орлого.</p>
+          <p className="text-xs text-[var(--oc-muted3)] mb-5">
+            {data.assignmentMode === "item"
+              ? "Гүйцэтгэсэн ажлын мөрийн орлого (засварчин сонгоогүй мөрийг хуудасны мастерт)."
+              : "Хариуцсан засварын хуудасны орлого."}
+          </p>
           {techRows.length === 0 ? (
             <p className="text-sm text-[var(--oc-muted3)] py-4 text-center">Өгөгдөл алга.</p>
           ) : (
@@ -283,6 +288,7 @@ export default async function ReportsPage({
             </div>
           )}
         </section>
+        )}
 
         <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-6">
           <h2 className="font-semibold text-[var(--oc-ink)] mb-1">Топ үйлчлүүлэгчид</h2>
