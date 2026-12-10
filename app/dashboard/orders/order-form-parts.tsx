@@ -133,7 +133,7 @@ export function TechCard({
 /** Сонгосон машин/үйлчлүүлэгчийн мэдээллийн карт (soft bg; өргөнийг эцэг нь — flex 1 1 260px). */
 export function InfoCard({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-9 min-w-0 items-center gap-2 rounded-[10px] bg-[var(--oc-panel2)] px-2.5 py-1.5">
+    <div className="flex h-9 min-w-0 items-center gap-2 rounded-[10px] bg-[var(--oc-panel2)] px-2.5">
       {children}
     </div>
   );

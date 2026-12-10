@@ -1098,14 +1098,14 @@ export function OrderForm({
   const vehicleCard = selectedVehicle ? (
     <div className="flex min-w-0 flex-col">
       <InfoCard>
-        <span className="shrink-0 rounded-[7px] bg-[var(--oc-ink)] px-2.5 py-1.5 font-plex-mono text-[13px] font-semibold tracking-[0.06em] text-[var(--oc-panel)]">
+        <span className="shrink-0 rounded-[6px] bg-[var(--oc-ink)] px-1.5 py-0.5 font-plex-mono text-[11.5px] font-semibold tracking-[0.05em] text-[var(--oc-panel)]">
           {plateLabel(selectedVehicle.plate, selectedVehicle.vin)}
         </span>
-        <span className="flex min-w-0 flex-col">
-          <b className="truncate text-sm font-semibold text-[var(--oc-ink)]">
+        <span className="min-w-0 truncate text-[13px]">
+          <b className="font-semibold text-[var(--oc-ink)]">
             {`${selectedVehicle.make} ${selectedVehicle.model}`.trim() || "—"}
           </b>
-          {vehicleSub ? <span className="truncate text-xs text-[var(--oc-muted3)]">{vehicleSub}</span> : null}
+          {vehicleSub ? <span className="text-xs text-[var(--oc-muted3)]"> · {vehicleSub}</span> : null}
         </span>
       </InfoCard>
     </div>
@@ -1137,13 +1137,13 @@ export function OrderForm({
           <InfoCard>
             <span
               aria-hidden="true"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)]"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)]"
             >
-              {d.isOrganization ? <BuildingIcon /> : <PersonIcon />}
+              {d.isOrganization ? <BuildingIcon size={13} /> : <PersonIcon size={13} />}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className="truncate text-sm font-semibold text-[var(--oc-ink)]">{d.primary}</b>
-              {sub ? <span className="truncate text-xs text-[var(--oc-muted3)]">{sub}</span> : null}
+            <span className="min-w-0 flex-1 truncate text-[13px]" title={sub ? `${d.primary} · ${sub}` : d.primary}>
+              <b className="font-semibold text-[var(--oc-ink)]">{d.primary}</b>
+              {sub ? <span className="text-xs text-[var(--oc-muted3)]"> · {sub}</span> : null}
             </span>
             <button
               type="button"
@@ -1152,7 +1152,7 @@ export function OrderForm({
                 setCustomerPickerOpen(true);
                 requestAnimationFrame(() => document.getElementById("customerId")?.focus());
               }}
-              className="shrink-0 rounded-md px-1.5 py-1 text-[13px] font-semibold text-[var(--oc-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)]"
+              className="shrink-0 rounded-md px-1 py-0.5 text-xs font-semibold text-[var(--oc-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)]"
             >
               Солих
             </button>
