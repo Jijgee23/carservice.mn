@@ -32,12 +32,13 @@ import { formatPhone } from "@/lib/phone";
 import { isStandardPlate, normalizePlate, plateLabel } from "@/lib/vehicle-plate";
 import { registerCustomerFromSearchAction, registerVehicleFromPlateAction } from "@/app/_actions/orders";
 import { DurationHmInput } from "@/app/dashboard/services/duration-input";
-import type { CreatedCustomer } from "@/app/dashboard/customers/create-customer-modal";
+import { CreateCustomerModal, type CreatedCustomer } from "@/app/dashboard/customers/create-customer-modal";
 import {
   BuildingIcon,
   CarIcon,
   ChoiceChip,
   InfoCard,
+  AddIconButton,
   NewFieldLabel,
   NewFieldNote,
   PersonIcon,
@@ -274,6 +275,9 @@ export function OrderForm({
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // Portal-оор render хийгдэх бүртгэлийн modal-ын form-ын submit React-ийн модоор
+    // энд bubble хийдэг — зөвхөн энэ form-ынхыг шалгана.
+    if (e.target !== e.currentTarget) return;
     const missing: Record<string, string> = {};
     if (!branchId) missing.branchId = "Салбар сонгоно уу.";
     if (!customerId) missing.customerId = "Үйлчлүүлэгчээ сонгоно уу.";
@@ -312,6 +316,8 @@ export function OrderForm({
   const [nowPicked, setNowPicked] = useState(() => !isEdit && !initial?.scheduledAt);
   const [durationCustom, setDurationCustom] = useState(false);
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+  // Үйлчлүүлэгчийн талбарын ард «+» товчоор нээгдэх бүртгэлийн modal (шинэ хуудас).
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const mounted = useMounted();
   useEffect(() => {
     if (!isEdit && !initial?.scheduledAt) {
@@ -1058,11 +1064,23 @@ export function OrderForm({
   const newVehicleField = (
     <div data-tour="new-order-vehicle" className="flex flex-col gap-1.5">
       <NewFieldLabel htmlFor="vehicleId" label="Улсын дугаар" required aside="Бичихэд л хайна" />
-      <div className={styles.plate}>
-        <span className={styles.plateIcon}>
-          <CarIcon />
-        </span>
-        {vehicleSelect}
+      <div className="flex items-start gap-2">
+        <div className={`${styles.plate} min-w-0 flex-1`}>
+          <span className={styles.plateIcon}>
+            <CarIcon />
+          </span>
+          {vehicleSelect}
+        </div>
+        {/* Машиныг зөвхөн дугаараар (HUR/глобал мэдээлэл) бүртгэнэ — «+» нь дугаарын
+            хайлтыг нээж, дугаар бичихэд «+ дугаар — машин бүртгэх» мөр гарна. */}
+        <AddIconButton
+          label="Шинэ машин бүртгэх — дугаараа бичнэ үү"
+          onClick={() => {
+            const el = document.getElementById("vehicleId");
+            if (el && el.getAttribute("aria-expanded") !== "true") el.click();
+          }}
+          disabled={vehicleRegistering}
+        />
       </div>
       <NewFieldNote error={vehicleError} hint={vehicleHint} />
     </div>
@@ -1113,6 +1131,9 @@ export function OrderForm({
       return (
         <div data-tour="new-order-customer" className="flex min-w-0 flex-col gap-1.5">
           <input type="hidden" name="customerId" value={customerId} />
+          <NewFieldLabel label="Үйлчлүүлэгч" required />
+          <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
           <InfoCard>
             <span
               aria-hidden="true"
@@ -1136,6 +1157,9 @@ export function OrderForm({
               Солих
             </button>
           </InfoCard>
+          </div>
+          <AddIconButton label="Шинэ үйлчлүүлэгч бүртгэх" onClick={() => setCustomerModalOpen(true)} />
+          </div>
           <NewFieldNote error={customerError} />
         </div>
       );
@@ -1160,7 +1184,14 @@ export function OrderForm({
             )
           }
         />
-        {customerSelect}
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">{customerSelect}</div>
+          <AddIconButton
+            label="Шинэ үйлчлүүлэгч бүртгэх"
+            onClick={() => setCustomerModalOpen(true)}
+            disabled={customerRegistering}
+          />
+        </div>
         <NewFieldNote error={customerError} hint={customerNote} />
       </div>
     );
@@ -1331,13 +1362,21 @@ export function OrderForm({
         <section className={NEW_CARD}>
           <SectionHead n={1} title="Машин, үйлчлүүлэгч" />
           <div className="grid items-start gap-x-4 gap-y-3 md:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-2.5">
+            <div className="flex min-w-0 flex-col gap-2">
               {newVehicleField}
               {vehicleCard}
             </div>
             {customerBlock}
           </div>
           {vehicleDetailsBox}
+          <CreateCustomerModal
+            open={customerModalOpen}
+            onClose={() => setCustomerModalOpen(false)}
+            onCreated={(c) => {
+              setCustomerModalOpen(false);
+              onCustomerCreated(c);
+            }}
+          />
         </section>
 
         <section className={NEW_CARD}>

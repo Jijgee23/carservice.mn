@@ -8,7 +8,7 @@
   position: relative;
 }
 .plate :global(.auth-input) {
-  height: 44px;
+  height: 36px;
   padding-top: 0;
   padding-bottom: 0;
   padding-left: 2.5rem;
@@ -16,9 +16,9 @@
   border-radius: 10px;
   background: var(--oc-panel);
   font-family: var(--font-plex-mono), "TugrikGlyph", Arial, sans-serif;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .plate.plate :global(.auth-input):focus {
   border-color: var(--oc-ink);

@@ -133,7 +133,7 @@ export function TechCard({
 /** Сонгосон машин/үйлчлүүлэгчийн мэдээллийн карт (soft bg; өргөнийг эцэг нь — flex 1 1 260px). */
 export function InfoCard({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-[10px] bg-[var(--oc-panel2)] px-3 py-2.5">
+    <div className="flex min-h-9 min-w-0 items-center gap-2 rounded-[10px] bg-[var(--oc-panel2)] px-2.5 py-1.5">
       {children}
     </div>
   );
@@ -174,5 +174,26 @@ export function BuildingIcon({ size = 18 }: { size?: number }) {
       <rect x="4" y="3" width="16" height="18" rx="1.5" />
       <path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3" />
     </svg>
+  );
+}
+
+/**
+ * Талбарын ард зогсох «+ нэмэх» icon товч — толгойн мэдэгдэл / theme товчтой ижил
+ * загвар (дөрвөлжин, хүрээтэй, бүдэг icon), input-тэй ижил 36px өндөр.
+ */
+export function AddIconButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--oc-line2)] bg-[var(--oc-panel)] text-[var(--oc-muted)] transition-colors hover:bg-[var(--oc-panel2)] hover:text-[var(--oc-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </button>
   );
 }
