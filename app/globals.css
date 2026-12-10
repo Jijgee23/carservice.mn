@@ -832,3 +832,29 @@ select.compact-input option:disabled {
     animation: none !important;
   }
 }
+
+/* Тохиргооны хуудсууд (/dashboard/settings/**, app/dashboard/settings/layout.tsx):
+   нягт input (36px), жижиг label, 36px товч. `.auth-input` layer-гүй тул энд
+   өндрийг тогтооно; `h-11` (44px) utility-тай хуучин товч/toggle-уудыг ч
+   зөвхөн энэ scope-д 36px болгоно. */
+.settings-compact input.auth-input,
+.settings-compact select.auth-input,
+.settings-compact button.auth-input {
+  height: 2.25rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  border-radius: 0.5rem;
+}
+.settings-compact textarea.auth-input {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.settings-compact .field-label {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.settings-compact .h-11 {
+  height: 2.25rem;
+}

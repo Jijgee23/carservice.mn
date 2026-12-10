@@ -7,7 +7,7 @@ import {
   deleteUnitAction,
   updateUnitAction,
 } from "@/app/_actions/units";
-import { Field, FormError } from "@/app/_components/auth-shell";
+import { FormError } from "@/app/_components/auth-shell";
 import { ConfirmForm } from "@/app/_components/confirm-form";
 import { Btn, Chip, TagChip, ToggleChip } from "@/app/_components/landing-ops-ui";
 import { SYSTEM_UNIT_NAMES } from "@/lib/units";
@@ -27,7 +27,7 @@ export function UnitsSection({ units }: { units: UnitRow[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       {units.length === 0 ? (
         <p className="text-xs text-[var(--oc-muted3)]">
           Одоогоор нэгж бүртгэгдээгүй байна. Доороос шинэ нэгж нэмнэ үү.
@@ -37,16 +37,16 @@ export function UnitsSection({ units }: { units: UnitRow[] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--oc-line)] bg-[var(--oc-panel2)]">
-                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-4 py-2.5">
+                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-3 py-2">
                   Нэр
                 </th>
-                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-4 py-2.5 w-32">
+                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-3 py-2 w-32">
                   Богино
                 </th>
-                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-4 py-2.5 w-28">
+                <th className="text-left font-plex-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--oc-muted3)] font-medium px-3 py-2 w-28">
                   Төлөв
                 </th>
-                <th className="px-4 py-2.5 w-40" />
+                <th className="px-3 py-2 w-40" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--oc-line)]">
@@ -79,21 +79,21 @@ function ViewRow({ unit, onEdit }: { unit: UnitRow; onEdit: () => void }) {
   const system = isSystemUnit(unit.name);
   return (
     <tr className="hover:bg-white/[0.02] transition-colors">
-      <td className="px-4 py-3 text-[var(--oc-ink)]">
+      <td className="px-3 py-2 text-[var(--oc-ink)]">
         <div className="flex items-center gap-2">
           <span>{unit.name}</span>
           {system ? <TagChip>Систем</TagChip> : null}
         </div>
       </td>
-      <td className="px-4 py-3 text-[var(--oc-muted2)] font-plex-mono text-xs">
+      <td className="px-3 py-2 text-[var(--oc-muted2)] font-plex-mono text-xs">
         {unit.code ?? "—"}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-2">
         <Chip tone={unit.isActive ? "ok" : "neutral"}>
           {unit.isActive ? "Идэвхтэй" : "Идэвхгүй"}
         </Chip>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-2">
         <div className="flex items-center justify-end gap-1">
           <Btn type="button" variant="ghost" size="sm" onClick={onEdit}>
             Засах
@@ -203,71 +203,38 @@ function CreateForm() {
     <form
       key={formKey}
       action={formAction}
-      className="flex flex-col gap-3 rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-4"
+      className="flex flex-col gap-2 rounded-lg border border-dashed border-[var(--oc-line)] bg-[var(--oc-panel2)]/50 p-3"
       noValidate
     >
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-[var(--oc-ink2)]">Шинэ нэгж нэмэх</h3>
-        {state?.ok && state.message ? (
-          <span className="text-xs text-[var(--oc-ok)]">{state.message}</span>
-        ) : null}
+      {state?.message && !state.ok ? <FormError message={state.message} /> : null}
+
+      {/* Нэг мөрт: Нэр · Богино · Идэвхтэй · Нэмэх (label-гүй, placeholder + aria-label). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="unit-name"
+          name="name"
+          type="text"
+          required
+          aria-label="Шинэ нэгжийн нэр"
+          placeholder="Шинэ нэгж: ширхэг, цаг, литр…"
+          className={`auth-input !w-auto flex-1 min-w-[10rem] ${fe.name ? "border-red-500/50" : ""}`}
+        />
+        <input
+          id="unit-code"
+          name="code"
+          type="text"
+          aria-label="Богино нэр (заавал биш)"
+          placeholder="Богино: ш"
+          className={`auth-input !w-28 shrink-0 ${fe.code ? "border-red-500/50" : ""}`}
+        />
+        <ToggleChip name="isActive" label="Идэвхтэй" defaultChecked className="!h-9 rounded-lg" />
+        <Btn type="submit" disabled={pending} size="sm" className="h-9 px-4">
+          {pending ? "Нэмж..." : "+ Нэмэх"}
+        </Btn>
       </div>
-
-      {state?.message && !state.ok ? (
-        <FormError message={state.message} />
-      ) : null}
-
-      <div className="flex flex-wrap items-start gap-3">
-        <Field
-          label="Нэр"
-          htmlFor="unit-name"
-          error={fe.name}
-          className="flex-1 min-w-[10rem]"
-        >
-          <input
-            id="unit-name"
-            name="name"
-            type="text"
-            required
-            placeholder="ширхэг, цаг, литр..."
-            className={`auth-input h-11 ${fe.name ? "border-red-500/50" : ""}`}
-          />
-        </Field>
-        <Field
-          label="Богино"
-          htmlFor="unit-code"
-          hint="заавал биш"
-          error={fe.code}
-          className="w-28 shrink-0"
-        >
-          <input
-            id="unit-code"
-            name="code"
-            type="text"
-            placeholder="ш, ц, л"
-            className={`auth-input h-11 ${fe.code ? "border-red-500/50" : ""}`}
-          />
-        </Field>
-
-        {/* Нэр/Богино-гийн label-тэй мөр зэрэгцэхийн тулд толгойд нь адил
-            өндөртэй (мөн текстгүй) хоосон spacer нэмнэ — Богино доор hint
-            байгаа эсэхээс үл хамааран toggle/товч INPUT-той нэг эгнээнд зогсоно. */}
-        <div className="flex flex-col gap-1.5 shrink-0">
-          <span aria-hidden="true" className="text-sm font-medium select-none">
-            &nbsp;
-          </span>
-          <ToggleChip name="isActive" label="Идэвхтэй" defaultChecked />
-        </div>
-
-        <div className="flex flex-col gap-1.5 shrink-0 ml-auto">
-          <span aria-hidden="true" className="text-sm font-medium select-none">
-            &nbsp;
-          </span>
-          <Btn type="submit" disabled={pending} size="sm" className="h-11 w-32">
-            {pending ? "Нэмж..." : "Нэмэх"}
-          </Btn>
-        </div>
-      </div>
+      {fe.name ? <p className="text-red-400 text-xs light:text-red-600">{fe.name}</p> : null}
+      {fe.code ? <p className="text-red-400 text-xs light:text-red-600">{fe.code}</p> : null}
+      {state?.ok && state.message ? <p className="text-xs text-[var(--oc-ok)]">{state.message}</p> : null}
     </form>
   );
 }

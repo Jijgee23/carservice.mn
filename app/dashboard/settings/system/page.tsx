@@ -3,6 +3,7 @@ import { Chip } from "@/app/_components/landing-ops-ui";
 import { isPushConfigured } from "@/lib/firebase-admin";
 import { prisma } from "@/lib/prisma";
 import { UnitsSection } from "../units-section";
+import { Section, SettingsHeader } from "../_components/compact";
 
 export const metadata = {
   title: "Системийн тохиргоо",
@@ -20,42 +21,35 @@ export default async function SystemSettingsPage() {
   const pushConfigured = isPushConfigured();
 
   return (
-    <div className="p-4 sm:p-6 max-w-full flex-1 flex flex-col min-h-0 w-full">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">Системийн тохиргоо</h1>
-        <p className="text-sm text-[var(--oc-muted3)] mt-1">
-          Үйлчилгээ, бараа бүртгэхэд ашиглах лавлах өгөгдөл.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+      <SettingsHeader title="Системийн тохиргоо" description="Үйлчилгээ, бараа бүртгэхэд ашиглах лавлах өгөгдөл." />
 
-      <div className="grid gap-4">
-        <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 sm:p-6">
-          <h2 className="font-semibold text-[var(--oc-ink)] mb-0.5">Хэмжих нэгжүүд</h2>
-          <p className="text-xs text-[var(--oc-muted3)] mb-4">
-            Үйлчилгээ, бараа, сэлбэг бүртгэхэд ашиглах нэгжүүд (ширхэг, цаг,
-            литр, кг, м г.м.).
-          </p>
-          <UnitsSection units={units} />
-        </section>
+      <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
+        <div className="lg:col-span-2">
+          <Section title="Хэмжих нэгжүүд" description="Үйлчилгээ, бараа, сэлбэгийн нэгж (ширхэг, цаг, литр, кг, м г.м.).">
+            <UnitsSection units={units} />
+          </Section>
+        </div>
 
-        <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 sm:p-6">
-          <h2 className="font-semibold text-[var(--oc-ink)] mb-0.5">Мэдэгдэл</h2>
-          <p className="text-xs text-[var(--oc-muted3)] mb-4">
-            Мобайл апп руу push мэдэгдэл илгээх Firebase тохиргооны төлөв.
-          </p>
-          <Chip tone={pushConfigured ? "ok" : "danger"} bordered>
-            {pushConfigured ? "Идэвхтэй" : "Тохируулаагүй"}
-          </Chip>
-          {!pushConfigured ? (
-            <p className="text-xs text-[var(--oc-muted3)] mt-2">
-              Серверт{" "}
-              <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT_BASE64</code>{" "}
-              (эсвэл <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT</code> /{" "}
-              <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT_FILE</code>) орчны
-              хувьсагч тохируулаагүй тул push мэдэгдэл илгээгдэхгүй байна.
+        <Section
+          title="Мэдэгдэл"
+          description="Мобайл апп руу push илгээх Firebase тохиргоо."
+          aside={
+            <Chip tone={pushConfigured ? "ok" : "danger"} bordered>
+              {pushConfigured ? "Идэвхтэй" : "Тохируулаагүй"}
+            </Chip>
+          }
+        >
+          {pushConfigured ? (
+            <p className="text-xs text-[var(--oc-muted3)]">Push мэдэгдэл илгээгдэж байна.</p>
+          ) : (
+            <p className="text-xs text-[var(--oc-muted3)]">
+              Серверт <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT_BASE64</code> (эсвэл{" "}
+              <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT</code> /{" "}
+              <code className="font-plex-mono">FIREBASE_SERVICE_ACCOUNT_FILE</code>) тохируулаагүй тул push илгээгдэхгүй.
             </p>
-          ) : null}
-        </section>
+          )}
+        </Section>
       </div>
     </div>
   );

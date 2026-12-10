@@ -23,7 +23,7 @@ export function AppointmentReminderForm({
   const hours = Math.floor((initialMinutes % (24 * 60)) / 60);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form action={formAction} className="flex flex-col gap-3" noValidate>
       {state?.ok && state.message ? (
         <div className="bg-[var(--oc-ok)]/10 border border-[var(--oc-ok)]/25 rounded-lg px-3 py-2 text-sm text-[var(--oc-ok)]">
           {state.message}
@@ -33,8 +33,8 @@ export function AppointmentReminderForm({
         message={state?.message && !state.ok ? state.message : undefined}
       />
 
-      <div className="flex flex-wrap items-end gap-4">
-        <Field label="Хоног" htmlFor="leadDays" error={fe.leadDays} className="w-28">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Хоног" htmlFor="leadDays" error={fe.leadDays} className="w-20">
           <input
             id="leadDays"
             name="leadDays"
@@ -43,10 +43,10 @@ export function AppointmentReminderForm({
             min={0}
             max={7}
             defaultValue={days}
-            className="auth-input h-11 font-plex-mono"
+            className="auth-input font-plex-mono"
           />
         </Field>
-        <Field label="Цаг" htmlFor="leadHours" error={fe.leadHours} className="w-28">
+        <Field label="Цаг" htmlFor="leadHours" error={fe.leadHours} className="w-20">
           <input
             id="leadHours"
             name="leadHours"
@@ -55,18 +55,16 @@ export function AppointmentReminderForm({
             min={0}
             max={23}
             defaultValue={hours}
-            className="auth-input h-11 font-plex-mono"
+            className="auth-input font-plex-mono"
           />
         </Field>
-        <Btn type="submit" disabled={pending} size="md" className="h-11">
+        <Btn type="submit" disabled={pending} size="sm" className="h-9 px-4">
           {pending ? "..." : "Хадгалах"}
         </Btn>
       </div>
 
-      <p className="text-xs text-[var(--oc-muted3)] max-w-lg">
-        Баталгаажсан цаг захиалгын товлосон цагаас өмнө үйлчлүүлэгчид SMS/мэдэгдлээр
-        сануулга илгээнэ. Жишээ нь 1 хоног 6 цаг гэж тохируулбал, цаг захиалгаас
-        30 цагийн өмнө сануулна. Анхдагч: 24 цаг.
+      <p className="text-xs text-[var(--oc-muted3)]">
+        Баталгаажсан цагаас өмнө SMS/мэдэгдлээр сануулна (ж: 1 хоног 6 цаг = 30 цагийн өмнө). Анхдагч: 24 цаг.
       </p>
     </form>
   );

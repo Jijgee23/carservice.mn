@@ -32,7 +32,7 @@ export function LogoForm({
   const display = preview ?? currentLogoUrl;
 
   return (
-    <div className="flex flex-col gap-5 max-w-2xl">
+    <div className="flex flex-col gap-3 max-w-2xl">
       {state?.ok && state.message ? (
         <div className="bg-[var(--oc-ok)]/10 border border-[var(--oc-ok)]/25 rounded-lg px-4 py-2.5 text-sm text-[var(--oc-ok)]">
           {state.message}
@@ -42,14 +42,14 @@ export function LogoForm({
         message={state?.message && !state.ok ? state.message : undefined}
       />
 
-      <div className="flex flex-col sm:flex-row gap-5">
-        <div className="w-32 h-32 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-[var(--oc-panel2)] border border-[var(--oc-line)] mx-auto sm:mx-0">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="w-20 h-20 shrink-0 rounded-lg overflow-hidden flex items-center justify-center bg-[var(--oc-panel2)] border border-[var(--oc-line)] mx-auto sm:mx-0">
           {display ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={display}
               alt="Лого"
-              className="w-full h-full object-contain p-3"
+              className="w-full h-full object-contain p-2"
             />
           ) : (
             <div className="flex flex-col items-center gap-1.5 text-[var(--oc-muted4)]">
@@ -62,7 +62,7 @@ export function LogoForm({
         <form id="logo-form" action={formAction} className="flex-1 min-w-0 flex flex-col gap-2">
           <label
             htmlFor="logo"
-            className="group flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--oc-line)] hover:border-[var(--oc-accent)]/50 bg-[var(--oc-panel2)]/40 hover:bg-[var(--oc-accent)]/[0.04] transition-colors px-4 py-6 text-center cursor-pointer"
+            className="group flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--oc-line)] hover:border-[var(--oc-accent)]/50 bg-[var(--oc-panel2)]/40 hover:bg-[var(--oc-accent)]/[0.04] transition-colors px-3 py-3 text-center cursor-pointer"
           >
             <UploadIcon />
             <div className="text-sm text-[var(--oc-ink2)]">
@@ -88,13 +88,13 @@ export function LogoForm({
           ) : null}
         </form>
 
-        <div className="flex flex-col justify-between shrink-0 w-32 mx-auto sm:mx-0">
+        <div className="flex sm:flex-col gap-2 shrink-0 w-full sm:w-28">
           <Btn
             type="submit"
             form="logo-form"
             disabled={pending}
             size="sm"
-            className="w-full h-11"
+            className="w-full h-9"
           >
             {pending ? "Хадгалж..." : "Хадгалах"}
           </Btn>
@@ -112,7 +112,7 @@ function RemoveButton({ className = "" }: { className?: string }) {
       message="Байгууллагын логог устгах уу?"
       className={className}
     >
-      <Btn type="submit" variant="ghost" size="sm" className="w-full h-11">
+      <Btn type="submit" variant="ghost" size="sm" className="w-full h-9">
         Устгах
       </Btn>
     </ConfirmForm>

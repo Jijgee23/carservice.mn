@@ -31,9 +31,9 @@ function SectionPanel({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`${CARD} p-5 sm:p-6`}>
-      <div className="mb-5 flex flex-col gap-0.5">
-        <h2 className="text-[15px] font-semibold text-[var(--oc-ink)]">{title}</h2>
+    <section className={`${CARD} p-4`}>
+      <div className="mb-3 flex flex-col gap-0.5">
+        <h2 className="text-sm font-semibold text-[var(--oc-ink)]">{title}</h2>
         {description ? <p className="text-xs leading-[17px] text-[var(--oc-muted3)]">{description}</p> : null}
       </div>
       {children}
@@ -41,7 +41,7 @@ function SectionPanel({
   );
 }
 
-const CARD = "rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)]";
+const CARD = "rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)]";
 
 const OTHER_SETTINGS = [
   { href: "/dashboard/settings/orders", label: "Засварын хуудас", hint: "Нээх үеийн шаардлага, шалгах жагсаалт" },
@@ -160,27 +160,27 @@ export default async function SettingsPage() {
   ];
 
   return (
-    <div className="flex w-full flex-col gap-[18px] p-4 sm:px-8 sm:py-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:px-6 sm:py-5">
       <header className="flex flex-wrap items-center gap-4">
         {tenant.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- /uploads нь runtime файл
           <img
             src={tenant.logoUrl}
             alt=""
-            className="h-14 w-14 shrink-0 rounded-xl border border-[var(--oc-line)] bg-[#fff] object-contain p-1"
+            className="h-11 w-11 shrink-0 rounded-lg border border-[var(--oc-line)] bg-[#fff] object-contain p-1"
           />
         ) : (
           <span
             aria-hidden="true"
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[var(--oc-ink)] text-xl font-semibold text-[var(--oc-panel)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--oc-ink)] text-lg font-semibold text-[var(--oc-panel)]"
           >
             {tenant.name.slice(0, 1).toUpperCase()}
           </span>
         )}
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[13px] text-[var(--oc-muted3)]">Тохиргоо / Байгууллагын</span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs text-[var(--oc-muted3)]">Тохиргоо / Байгууллагын</span>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[26px] font-semibold leading-tight text-[var(--oc-ink)]">{tenant.name}</h1>
+            <h1 className="text-xl font-semibold leading-tight text-[var(--oc-ink)]">{tenant.name}</h1>
             <Chip tone="neutral" bordered>
               {PLAN_LABEL[tenant.plan] ?? tenant.plan}
             </Chip>
@@ -193,14 +193,14 @@ export default async function SettingsPage() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-start gap-[18px]">
+      <div className="flex flex-wrap items-start gap-4">
         <main className="flex min-w-0 flex-[999_1_600px] flex-col">
           <HashTabs tabs={tabs} label="Байгууллагын тохиргооны хэсгүүд" />
         </main>
 
-        <aside className="flex min-w-0 max-w-full flex-[1_1_300px] flex-col gap-4 lg:max-w-[360px]">
-          <section className={`${CARD} flex flex-col p-5`}>
-            <h2 className="pb-1.5 text-[15px] font-semibold text-[var(--oc-ink)]">Байгууллага</h2>
+        <aside className="flex min-w-0 max-w-full flex-[1_1_280px] flex-col gap-4 lg:max-w-[320px]">
+          <section className={`${CARD} flex flex-col px-4 py-3`}>
+            <h2 className="pb-1 text-sm font-semibold text-[var(--oc-ink)]">Байгууллага</h2>
             <KV label="Slug">
               <span className="font-plex-mono">{tenant.slug}</span>
             </KV>
@@ -221,7 +221,7 @@ export default async function SettingsPage() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 transition-colors hover:bg-[var(--oc-panel2)]"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-[var(--oc-panel2)]"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-medium text-[var(--oc-ink)]">{l.label}</span>
@@ -241,7 +241,7 @@ export default async function SettingsPage() {
 
 function KV({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 border-t border-[var(--oc-line2)] py-2.5 text-sm first-of-type:border-t-0">
+    <div className="flex justify-between gap-3 border-t border-[var(--oc-line2)] py-2 text-sm first-of-type:border-t-0">
       <span className="shrink-0 text-[var(--oc-muted3)]">{label}</span>
       <span className="min-w-0 text-right text-[var(--oc-ink2)]">{children}</span>
     </div>

@@ -12,5 +12,6 @@ export default async function SettingsLayout({
     redirect("/dashboard/profile");
   }
 
-  return <>{children}</>;
+  // `.settings-compact` (globals.css): тохиргооны бүх хуудсанд input/label/товч нягт.
+  return <div className="settings-compact contents">{children}</div>;
 }

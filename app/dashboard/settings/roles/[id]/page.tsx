@@ -42,21 +42,21 @@ export default async function RoleOverrideDetailPage({ params }: { params: Promi
   const toggle = toggleTenantRolePermissionAction.bind(null, id);
 
   return (
-    <div className="p-4 sm:p-6 max-w-3xl w-full">
-      <nav className="flex items-center gap-1.5 text-[13px] text-[var(--oc-muted3)] mb-3">
+    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+      <nav className="flex items-center gap-1.5 text-xs text-[var(--oc-muted3)] mb-2">
         <Link href="/dashboard/settings/roles" className="hover:text-[var(--oc-accent-hi)] transition-colors">
           Ролийн эрх
         </Link>
         <span>/</span>
         <span className="text-[var(--oc-muted)]">{view.name}</span>
       </nav>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">{view.name}</h1>
-        <p className="text-sm text-[var(--oc-muted3)] mt-1">
+      <div className="mb-3">
+        <h1 className="text-xl font-semibold text-[var(--oc-ink)]">{view.name}</h1>
+        <p className="text-sm text-[var(--oc-muted3)] mt-0.5">
           Асаалттай = энэ ролийн ажилтнууд тэр эрхтэй. Өөрчлөлт шууд хадгалагдаж, бүх ажилтанд хүчинтэй болно.
         </p>
       </div>
-      <PermissionSwitchList groups={groups} onToggle={toggle} />
+      <PermissionSwitchList groups={groups} onToggle={toggle} columns />
     </div>
   );
 }

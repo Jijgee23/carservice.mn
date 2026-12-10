@@ -26,11 +26,14 @@ export function PermissionSwitchList({
   groups,
   onToggle,
   searchable = true,
+  columns = false,
 }: {
   groups: PermissionSwitchGroup[];
   /** (code, on) → серверт хадгална. */
   onToggle: (code: string, on: boolean) => Promise<ToggleResult>;
   searchable?: boolean;
+  /** true бол бүлгүүдийг өргөн дэлгэцэд 2 баганаар (masonry) байрлуулна. */
+  columns?: boolean;
 }) {
   const [state, setState] = useState<Record<string, boolean>>(() => {
     const m: Record<string, boolean> = {};
@@ -94,6 +97,7 @@ export function PermissionSwitchList({
         <p className="text-sm text-[var(--oc-muted3)]">Хайлтад тохирох эрх олдсонгүй.</p>
       ) : null}
 
+      <div className={columns ? "gap-4 lg:columns-2 [&>section]:mb-4 [&>section]:break-inside-avoid" : "flex flex-col gap-4"}>
       {visible.map((g) => (
         <section key={g.group} className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)]">
           <h3 className="px-4 pt-3 pb-1 font-plex-mono text-[10px] uppercase tracking-[0.08em] text-[var(--oc-muted4)] font-medium">
@@ -140,6 +144,7 @@ export function PermissionSwitchList({
           </ul>
         </section>
       ))}
+      </div>
     </div>
   );
 }

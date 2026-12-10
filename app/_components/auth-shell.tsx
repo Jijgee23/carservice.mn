@@ -235,7 +235,7 @@ export function Field({
 }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`} data-tour={tour}>
-      <label htmlFor={htmlFor} className="text-sm font-medium text-white/70">
+      <label htmlFor={htmlFor} className="field-label text-sm font-medium text-white/70">
         {label}
         {required ? <span className="text-red-400" aria-hidden> *</span> : null}
       </label>

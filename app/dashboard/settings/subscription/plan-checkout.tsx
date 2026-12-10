@@ -90,7 +90,7 @@ function PlanList({ prices, trials }: { prices: PlanPriceOption[]; trials: Avail
           <form
             key={p.id}
             action={formAction}
-            className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-4 flex flex-col gap-3"
+            className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3.5 flex flex-col gap-2.5"
           >
             <input type="hidden" name="planPriceId" value={p.id} />
             <div>
@@ -134,7 +134,7 @@ function PlanList({ prices, trials }: { prices: PlanPriceOption[]; trials: Avail
             {trialByPlan.get(p.plan) ? (
               <div className="mt-auto flex flex-col gap-2">
                 {/* formAction: энэ товч карт доторх төлбөрийн form-ыг биш туршилтын action-ыг дуудна. */}
-                <Btn type="submit" formAction={trialAction} disabled={trialPending || formPending} className="w-full">
+                <Btn type="submit" size="sm" formAction={trialAction} disabled={trialPending || formPending} className="w-full h-9">
                   {trialPending ? "Эхлүүлж..." : `${trialByPlan.get(p.plan)!.days} хоног үнэгүй туршиж үзэх`}
                 </Btn>
                 <button
@@ -146,7 +146,7 @@ function PlanList({ prices, trials }: { prices: PlanPriceOption[]; trials: Avail
                 </button>
               </div>
             ) : (
-              <Btn type="submit" disabled={formPending} className="mt-auto w-full">
+              <Btn type="submit" size="sm" disabled={formPending} className="mt-auto w-full h-9">
                 {formPending ? "Үүсгэж..." : "Багц авах"}
               </Btn>
             )}
@@ -173,7 +173,7 @@ function EnterpriseCard({
   trialPending: boolean;
 }) {
   return (
-    <div className="rounded-[10px] border border-dashed border-[var(--oc-line)] bg-[var(--oc-panel2)] p-4 flex flex-col gap-3">
+    <div className="rounded-[10px] border border-dashed border-[var(--oc-line)] bg-[var(--oc-panel2)] p-3.5 flex flex-col gap-2.5">
       <div>
         <div className="font-plex-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
           Захиалгат үнэ
@@ -190,7 +190,7 @@ function EnterpriseCard({
         {trial ? (
           <form action={trialAction}>
             <input type="hidden" name="plan" value="ENTERPRISE" />
-            <Btn type="submit" disabled={trialPending} className="w-full">
+            <Btn type="submit" size="sm" disabled={trialPending} className="w-full h-9">
               {trialPending ? "Эхлүүлж..." : `${trial.days} хоног үнэгүй туршиж үзэх`}
             </Btn>
           </form>
@@ -211,7 +211,7 @@ function QRPanel({ pending }: { pending: PendingPayment }) {
 
   return (
     <>
-      <div className="rounded-[10px] border border-[var(--oc-accent)]/25 bg-[var(--oc-accent)]/[0.05] p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-[10px] border border-[var(--oc-accent)]/25 bg-[var(--oc-accent)]/[0.05] p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="font-plex-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--oc-muted3)]">
             {BILLING_PERIOD_LABEL[pending.period]} · {PLAN_LABEL[pending.plan]}

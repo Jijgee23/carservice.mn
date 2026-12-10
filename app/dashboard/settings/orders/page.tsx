@@ -4,6 +4,7 @@ import { orderNumberYear } from "@/lib/orders/order-settings";
 import { getOrderSettings } from "@/lib/orders/order-settings-server";
 import { prisma } from "@/lib/prisma";
 import { OrderSettingsForm } from "./order-settings-form";
+import { SettingsHeader } from "../_components/compact";
 
 export const metadata = {
   title: "Засварын хуудасны тохиргоо",
@@ -15,13 +16,11 @@ export default async function OrderSettingsPage() {
   const settings = await getOrderSettings(prisma, user.tenantId);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl w-full">
-      <div className="mb-4">
-        <h1 className="text-xl font-semibold text-[var(--oc-ink)]">Засварын хуудасны тохиргоо</h1>
-        <p className="text-sm text-[var(--oc-muted3)] mt-1">
-          Дугаарлалт, нээх/хаах дүрэм, хүлээн авалтын шалгах жагсаалт, хэвлэх загвар.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+      <SettingsHeader
+        title="Засварын хуудасны тохиргоо"
+        description="Дугаарлалт, нээх/хаах дүрэм, хүлээн авалтын шалгах жагсаалт, хэвлэх загвар."
+      />
       <OrderSettingsForm
         initial={settings}
         year={orderNumberYear()}

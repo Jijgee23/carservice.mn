@@ -14,11 +14,11 @@ export default async function DashboardQuotePage() {
       >
         ← Багц руу буцах
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold text-[var(--oc-ink)]">Энтерпрайз — үнийн санал авах</h1>
-      <p className="mt-1 mb-6 text-sm text-[var(--oc-muted3)]">
+      <h1 className="mt-2 text-xl font-semibold text-[var(--oc-ink)]">Энтерпрайз — үнийн санал авах</h1>
+      <p className="mt-0.5 mb-4 text-sm text-[var(--oc-muted3)]">
         Хэрэгтэй модулиудаа сонгоод илгээнэ үү. Үнийн саналыг бэлтгээд удахгүй тантай холбогдоно.
       </p>
-      <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5 sm:p-6">
+      <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] p-4">
         <QuoteRequestForm
           source="dashboard"
           defaults={{

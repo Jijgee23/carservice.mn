@@ -7,6 +7,7 @@ import {
 } from "@/app/_actions/order-settings";
 import { Field, FormError } from "@/app/_components/auth-shell";
 import { Btn } from "@/app/_components/landing-ops-ui";
+import { Section, Segmented, SwitchRow } from "../_components/compact";
 import {
   CHECKLIST_LABEL_MAX,
   CHECKLIST_MAX_ITEMS,
@@ -22,116 +23,6 @@ import {
   type ChecklistItemDef,
   type OrderSettings,
 } from "@/lib/orders/order-settings";
-
-/** Нягт картын хэсэг: жижиг гарчиг + нэг мөр тайлбар. */
-function Section({
-  title,
-  description,
-  aside,
-  children,
-}: {
-  title: string;
-  description?: string;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)]">
-      <header className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-2.5 border-b border-[var(--oc-line2)]">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[var(--oc-ink)]">{title}</h2>
-          {description ? <p className="text-xs text-[var(--oc-muted3)] mt-0.5">{description}</p> : null}
-        </div>
-        {aside}
-      </header>
-      <div className="px-4 py-3">{children}</div>
-    </section>
-  );
-}
-
-/** Нэг мөрт switch: шошго зүүн талд, switch баруун талд (жагсаалтад хуваагчтай). */
-function SwitchRow({
-  checked,
-  onChange,
-  title,
-  description,
-  error,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  title: string;
-  description?: string;
-  error?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="py-2.5 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <div className={`text-sm text-[var(--oc-ink2)] ${disabled ? "opacity-50" : ""}`}>{title}</div>
-          {description ? <div className="text-xs text-[var(--oc-muted3)] mt-0.5">{description}</div> : null}
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-label={title}
-          disabled={disabled}
-          onClick={() => onChange(!checked)}
-          className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            checked
-              ? "border-[var(--oc-accent)] bg-[var(--oc-accent)]"
-              : "border-[var(--oc-line2)] bg-[var(--oc-panel2)] hover:border-[var(--oc-accent-hi)]"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 left-0.5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : "translate-x-0"}`}
-            style={{ height: 18, width: 18 }}
-          />
-        </button>
-      </div>
-      {error ? <p className="mt-1 text-xs text-red-400 light:text-red-600">{error}</p> : null}
-    </div>
-  );
-}
-
-/** Цөөн сонголттой нэг мөрийн сегмент (radiogroup). */
-function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  ariaLabel,
-}: {
-  value: T;
-  onChange: (v: T) => void;
-  options: ReadonlyArray<{ value: T; label: string }>;
-  ariaLabel: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={ariaLabel} className="inline-flex w-full rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel2)] p-0.5">
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(o.value)}
-            className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              active
-                ? "bg-[var(--oc-panel)] text-[var(--oc-ink)] shadow-sm ring-1 ring-[var(--oc-accent)]/40"
-                : "text-[var(--oc-muted3)] hover:text-[var(--oc-ink)]"
-            }`}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 const ASSIGNMENT_MODE_HINT: Record<OrderSettings["assignmentMode"], string> = {
   order: "Засварын хуудас бүрт нэг хариуцах мастер сонгоно.",
