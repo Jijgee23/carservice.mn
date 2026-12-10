@@ -48,10 +48,10 @@
   font-size: 13px;
 }
 
-/* DatePicker-ийн trigger-ийг chip мөрөнд 34px pill болгоно. */
+/* DatePicker-ийн trigger-ийг chip мөрөнд 32px pill болгоно. */
 .dateChip > button {
-  height: 34px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 9999px;
-  font-size: 13px;
+  font-size: 12.5px;
 }

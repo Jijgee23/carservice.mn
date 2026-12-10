@@ -58,6 +58,7 @@ export function IntakeSection({
   className = "",
   rules = NO_INTAKE_RULES,
   dialog = false,
+  compactTile = false,
 }: {
   error?: string;
   onBusyChange: (busy: boolean) => void;
@@ -65,6 +66,8 @@ export function IntakeSection({
   rules?: IntakeRules;
   /** Шинэ хуудас: товч-карт + modal (талбарууд маягтын дотор хэвээр илгээгдэнэ). */
   dialog?: boolean;
+  /** dialog горимд нээх товчийг жижиг (нэг мөрийн) хэлбэрээр харуулна. */
+  compactTile?: boolean;
 }) {
   const required = hasIntakeRequirements(rules);
   // Заавал бөглөх зүйлтэй бол анхнаасаа нээлттэй.
@@ -340,6 +343,7 @@ export function IntakeSection({
       <>
         {hiddenInputs}
         <DialogTile
+          compact={compactTile}
           tour="new-order-intake"
           title="Хүлээн авах"
           hint={allErrors[0] ?? (signatureUnsaved && !signature ? "Гарын үсэг хадгалаагүй — «Гарын үсэг хадгалах» дарна уу." : intakeHint)}

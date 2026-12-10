@@ -87,6 +87,7 @@ export function DialogTile({
   state,
   onClick,
   tour,
+  compact = false,
 }: {
   icon: ReactNode;
   title: string;
@@ -94,7 +95,37 @@ export function DialogTile({
   state: "empty" | "filled" | "required" | "error";
   onClick: () => void;
   tour?: string;
+  /** true бол нэг мөрөнд зогсох жижиг (32px) товч: icon + гарчиг + төлөвийн цэг. */
+  compact?: boolean;
 }) {
+  if (compact) {
+    const dot =
+      state === "filled"
+        ? "bg-[var(--oc-ok)]"
+        : state === "required"
+          ? "bg-[var(--oc-warn)]"
+          : state === "error"
+            ? "bg-red-500"
+            : null;
+    const stateText =
+      state === "filled" ? "бөглөсөн" : state === "required" ? "заавал" : state === "error" ? "шалгана уу" : "заавал биш";
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        data-tour={tour}
+        title={typeof hint === "string" ? hint : undefined}
+        aria-label={`${title} — ${stateText}`}
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-[var(--oc-panel)] px-2.5 text-xs font-medium text-[var(--oc-ink)] transition-colors hover:border-[var(--oc-muted4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] [&_svg]:h-3.5 [&_svg]:w-3.5 ${
+          state === "error" ? "border-red-500/60" : state === "filled" ? "border-[var(--oc-ok)]/40" : "border-[var(--oc-line)]"
+        }`}
+      >
+        <span aria-hidden="true" className="text-[var(--oc-muted2)]">{icon}</span>
+        {title}
+        {dot ? <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} /> : null}
+      </button>
+    );
+  }
   const badge =
     state === "filled"
       ? { text: "Бөглөсөн", cls: "bg-[var(--oc-ok)]/12 text-[var(--oc-ok)]" }

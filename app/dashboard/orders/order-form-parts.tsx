@@ -53,7 +53,7 @@ export function NewFieldNote({ error, hint, mono }: { error?: string | null; hin
   return <p className={`text-xs text-[var(--oc-muted3)] ${mono ? "font-plex-mono" : ""}`}>{hint}</p>;
 }
 
-/** 34px өндөр pill товч. Сонгогдсон = дүүрэн ink. */
+/** 32px өндөр pill товч. Сонгогдсон = дүүрэн ink. */
 export function ChoiceChip({
   selected,
   onClick,
@@ -73,7 +73,7 @@ export function ChoiceChip({
       aria-pressed={selected}
       aria-label={ariaLabel}
       onClick={onClick}
-      className={`inline-flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--oc-panel)] ${
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--oc-accent-text)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--oc-panel)] ${
         mono ? "font-plex-mono" : ""
       } ${
         selected

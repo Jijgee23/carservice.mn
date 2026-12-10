@@ -41,7 +41,6 @@ import {
   NewFieldLabel,
   NewFieldNote,
   PersonIcon,
-  TechCard,
 } from "./order-form-parts";
 import styles from "./order-form.module.css";
 
@@ -140,16 +139,11 @@ const DURATION_PRESETS: Array<{ minutes: number; label: string }> = [
   { minutes: 480, label: "Бүтэн өдөр" },
 ];
 // Мастерын карт ийм тооноос олон бол хайлттай Select-ээр сонгуулна.
-const MAX_TECH_CARDS = 6;
 
 const noopSubscribe = () => () => {};
 /** Hydration-д аюулгүй "mount болсон эсэх" — server/hydration дээр false, дараа нь true. */
 function useMounted(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
-function initialsOf(t: { firstName: string; lastName: string }): string {
-  return `${t.lastName.trim().charAt(0)}${t.firstName.trim().charAt(0)}`.toUpperCase() || "?";
 }
 
 export function OrderForm({
@@ -1176,68 +1170,47 @@ export function OrderForm({
   const newBranchField = hideBranches ? (
     branchHidden
   ) : (
-    <div className="flex flex-col gap-1.5 sm:max-w-xs">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <NewFieldLabel htmlFor="branchId" label="Салбар" required />
       <div className={styles.quiet}>{branchSelect}</div>
       <NewFieldNote error={fe.branchId} />
     </div>
   );
 
-  // Хариуцах мастер — цөөн бол карт (hidden `assignedToId`), олон бол хайлттай Select.
-  const techStatus = (t: Tech): string | null => {
-    if (hideBranches) return null;
+  // Хариуцах мастер — жижиг, хайлттай dropdown (салбарын мэдээлэл hint-ээр, хайлтад ч орно).
+  const techStatus = (t: Tech): string | undefined => {
+    if (hideBranches) return undefined;
     if (!t.branchId) return "Бүх салбар";
-    if (branchId && t.branchId === branchId) return null;
+    if (branchId && t.branchId === branchId) return undefined;
     const home = branches.find((b) => b.id === t.branchId)?.name;
-    if (!home) return null;
+    if (!home) return undefined;
     return branchId ? `${home} салбараас` : home;
   };
-  function onTechGroupKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"];
-    if (!keys.includes(e.key)) return;
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (idx === -1) return;
-    e.preventDefault();
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
-    items[(idx + step + items.length) % items.length]?.focus();
-  }
-  const useTechCards = filteredTechnicians.length > 0 && filteredTechnicians.length <= MAX_TECH_CARDS;
   const newAssigneeField = assignmentOff ? null : soleTechnician ? (
     soleAssigneeHidden
   ) : (
-    <div data-tour="new-order-assignee" className="flex flex-col gap-1.5">
-      {useTechCards ? (
-        <>
-          <NewFieldLabel id="assignedToId-label" label="Хариуцах мастер" required={requireAssignee} />
-          <input type="hidden" name="assignedToId" value={assignedToId} />
-          <div
-            id="assignedToId"
-            role="radiogroup"
-            aria-labelledby="assignedToId-label"
-            aria-required={requireAssignee || undefined}
-            aria-invalid={fe.assignedToId ? true : undefined}
-            onKeyDown={onTechGroupKeyDown}
-            className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]"
-          >
-            {filteredTechnicians.map((t) => (
-              <TechCard
-                key={t.id}
-                name={`${t.lastName} ${t.firstName}`}
-                initials={initialsOf(t)}
-                status={techStatus(t)}
-                selected={assignedToId === t.id}
-                onClick={() => pickAssignee(assignedToId === t.id ? "" : t.id)}
-              />
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <NewFieldLabel htmlFor="assignedToId" label="Хариуцах мастер" required={requireAssignee} />
-          {assigneeSelect}
-        </>
-      )}
+    <div data-tour="new-order-assignee" className="flex min-w-0 flex-col gap-1.5">
+      <NewFieldLabel htmlFor="assignedToId" label="Хариуцах мастер" required={requireAssignee} />
+      <div className={styles.quiet}>
+        <Select
+          id="assignedToId"
+          name="assignedToId"
+          required={requireAssignee}
+          value={assignedToId}
+          onChange={pickAssignee}
+          error={fe.assignedToId}
+          clearable
+          clearLabel="Мастерыг цэвэрлэх"
+          searchable
+          searchPlaceholder="Нэрээр хайх…"
+          placeholder="Мастер сонгох"
+          options={filteredTechnicians.map((t) => ({
+            value: t.id,
+            label: `${t.lastName} ${t.firstName}`,
+            hint: techStatus(t),
+          }))}
+        />
+      </div>
       <NewFieldNote error={fe.assignedToId} hint={assigneeHint} />
     </div>
   );
@@ -1348,10 +1321,10 @@ export function OrderForm({
       id={ORDER_FORM_ID}
       action={formAction}
       onSubmit={onSubmit}
-      className="flex flex-wrap items-start gap-5"
+      className="flex flex-wrap items-start gap-4"
       noValidate
     >
-      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
         {banners}
         {bookingCategoriesBox}
 
@@ -1373,32 +1346,44 @@ export function OrderForm({
             title={assignmentOff ? "Цаг" : "Мастер ба цаг"}
             aside={hideBranches || !selectedBranch ? null : selectedBranch.name}
           />
-          {newBranchField}
-          {newAssigneeField}
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            {newBranchField}
+            {newAssigneeField}
+          </div>
           {schedulePreview}
-          {newScheduledField}
-          {newDurationField}
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            {newScheduledField}
+            {newDurationField}
+          </div>
         </section>
 
+        {/* 3. Гомдол, хүлээн авалт — нэг мөр: гарчиг · товч тойм · 2 жижиг товч. */}
         <section className={NEW_CARD}>
-          <SectionHead n={3} title="Гомдол, хүлээн авалт" />
-          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))] xl:[grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
-            <DialogTile
-              title="Гомдол, хүсэлт"
-              hint={fe.notes ?? (notes.trim() ? notes.trim() : "Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлт")}
-              state={fe.notes ? "error" : notes.trim() ? "filled" : "empty"}
-              onClick={() => setNotesOpen(true)}
-              icon={
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-                  <path d="M8.5 10.5h7M8.5 13.5h4.5" />
-                </svg>
-              }
-            />
-            {showIntake ? (
-              <IntakeSection error={fe.intake} rules={intakeRules} onBusyChange={setIntakeBusy} dialog />
-            ) : null}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <SectionHead n={3} title="Гомдол, хүлээн авалт" fill={false} />
+            <span className="min-w-[8rem] flex-1 truncate text-xs text-[var(--oc-muted3)]">
+              {notes.trim() ? notes.trim() : "Үйлчлүүлэгчийн зовиур, машины байдал"}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <DialogTile
+                compact
+                title="Гомдол, хүсэлт"
+                hint={fe.notes ?? (notes.trim() ? notes.trim() : "Үйлчлүүлэгчийн хэлсэн зовиур, тусгай хүсэлт")}
+                state={fe.notes ? "error" : notes.trim() ? "filled" : "empty"}
+                onClick={() => setNotesOpen(true)}
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+                    <path d="M8.5 10.5h7M8.5 13.5h4.5" />
+                  </svg>
+                }
+              />
+              {showIntake ? (
+                <IntakeSection error={fe.intake} rules={intakeRules} onBusyChange={setIntakeBusy} dialog compactTile />
+              ) : null}
+            </div>
           </div>
+          {fe.notes ? <p className="text-xs text-red-400 light:text-red-600">{fe.notes}</p> : null}
           <FormDialog
             open={notesOpen}
             onClose={() => setNotesOpen(false)}
@@ -1412,52 +1397,46 @@ export function OrderForm({
           </FormDialog>
         </section>
 
+        {/* 4. Төлбөрийн нөхцөл — нэг мөр: гарчиг · жижиг сегмент · сонгосны тайлбар. */}
         <section data-tour="new-order-payment" className={NEW_CARD}>
-          <SectionHead n={4} title="Төлбөрийн нөхцөл" />
           {paymentHidden}
-          <div
-            role="radiogroup"
-            aria-label="Төлбөрийн нөхцөл"
-            className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(190px,1fr))] xl:[grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]"
-          >
-            {PAYMENT_MODES.map((m) => {
-              const checked = paymentMode === m.value;
-              return (
-                <label
-                  key={m.value}
-                  className={`flex cursor-pointer flex-col gap-0.5 rounded-[10px] border px-3 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
-                    checked
-                      ? "border-2 border-[var(--oc-accent)] bg-[var(--oc-accent)]/[0.06] px-[11px] py-[9px]"
-                      : "border-[var(--oc-line)] bg-[var(--oc-panel)] hover:border-[var(--oc-muted4)]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMode"
-                    checked={checked}
-                    onChange={() => setPaymentMode(m.value)}
-                    className="sr-only"
-                  />
-                  <b className="flex items-center justify-between text-[13px] font-semibold text-[var(--oc-ink)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <SectionHead n={4} title="Төлбөрийн нөхцөл" fill={false} />
+            <div role="radiogroup" aria-label="Төлбөрийн нөхцөл" className="flex flex-wrap gap-1.5">
+              {PAYMENT_MODES.map((m) => {
+                const checked = paymentMode === m.value;
+                return (
+                  <label
+                    key={m.value}
+                    title={m.hint}
+                    className={`inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-[12.5px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--oc-accent-text)] has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-[var(--oc-panel)] ${
+                      checked
+                        ? "border-[var(--oc-ink)] bg-[var(--oc-ink)] text-[var(--oc-panel)]"
+                        : "border-[var(--oc-line)] bg-[var(--oc-panel)] text-[var(--oc-ink)] hover:border-[var(--oc-muted4)]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMode"
+                      checked={checked}
+                      onChange={() => setPaymentMode(m.value)}
+                      className="sr-only"
+                    />
                     {m.label}
-                    {checked ? (
-                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[var(--oc-accent-text)]">
-                        <path d="M5 12l5 5 9-10" />
-                      </svg>
-                    ) : null}
-                  </b>
-                  <span className="text-[11.5px] leading-4 text-[var(--oc-muted3)]">{m.hint}</span>
-                </label>
-              );
-            })}
+                  </label>
+                );
+              })}
+            </div>
+            <span className="min-w-[8rem] flex-1 truncate text-xs text-[var(--oc-muted3)]">
+              {PAYMENT_MODES.find((m) => m.value === paymentMode)?.hint}
+            </span>
           </div>
         </section>
-
       </div>
 
       <aside className="flex min-w-0 max-w-full flex-[1_1_300px] flex-col gap-3 lg:sticky lg:top-4 lg:max-w-[380px]">
-        <section className="flex flex-col rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] p-5">
-          <b className="pb-2 text-base font-semibold text-[var(--oc-ink)]">Хураангуй</b>
+        <section className="flex flex-col rounded-xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-4 py-3">
+          <b className="pb-1.5 text-sm font-semibold text-[var(--oc-ink)]">Хураангуй</b>
           <SummaryRow label="Машин" mono value={selectedVehicle ? plateLabel(selectedVehicle.plate, selectedVehicle.vin) : null} />
           <SummaryRow label="Үйлчлүүлэгч" value={selectedCustomer ? customerDisplay(selectedCustomer).primary : null} />
           <SummaryRow
@@ -1467,12 +1446,12 @@ export function OrderForm({
           <SummaryRow label="Цаг" value={scheduledLabel} />
           <SummaryRow label="Төлбөр" value={PAYMENT_MODES.find((m) => m.value === paymentMode)?.label ?? null} />
           {hideBranches ? null : <SummaryRow label="Салбар" value={selectedBranch?.name ?? null} />}
-          <div data-tour="new-order-submit" className="mt-3.5 flex flex-col">
+          <div data-tour="new-order-submit" className="mt-3 flex flex-col">
             <button
               id={ORDER_SUBMIT_ID}
               type="submit"
               disabled={submitDisabled}
-              className="flex h-[50px] items-center justify-center gap-2.5 rounded-xl bg-[var(--oc-accent-fill)] text-[15px] font-semibold text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-fill-hi)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--oc-accent-fill)] text-sm font-semibold text-[var(--oc-on-accent)] transition-colors hover:bg-[var(--oc-accent-fill-hi)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? "Үүсгэж байна…" : "Засварын хуудас үүсгэх"}
               {pending ? null : (
@@ -1482,11 +1461,11 @@ export function OrderForm({
               )}
             </button>
           </div>
-          <BtnLink href={backHref} variant="ghost" className="mt-2 justify-center">
+          <BtnLink href={backHref} variant="ghost" size="sm" className="mt-2 h-8 justify-center">
             Цуцлах
           </BtnLink>
         </section>
-        <div className="flex gap-2.5 rounded-xl bg-[var(--oc-panel2)] p-3.5 text-[13px] leading-[19px] text-[var(--oc-ink2)]">
+        <div className="flex gap-2 rounded-lg bg-[var(--oc-panel2)] px-3 py-2.5 text-xs leading-[17px] text-[var(--oc-ink2)]">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="mt-px shrink-0">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 11v5M12 8h.01" />
@@ -1498,18 +1477,29 @@ export function OrderForm({
   );
 }
 
-const NEW_CARD = "flex flex-col gap-3.5 rounded-2xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-5 py-4";
+const NEW_CARD = "flex flex-col gap-3 rounded-xl border border-[var(--oc-line)] bg-[var(--oc-panel)] px-4 py-3";
 
-function SectionHead({ n, title, aside }: { n: number; title: string; aside?: string | null }) {
+function SectionHead({
+  n,
+  title,
+  aside,
+  fill = true,
+}: {
+  n: number;
+  title: string;
+  aside?: string | null;
+  /** false бол нэг мөрийн хэсэгт гарчиг өргөн эзлэхгүй (ард нь контент зогсоно). */
+  fill?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-3">
+    <div className={`flex items-center gap-2 ${fill ? "" : "shrink-0"}`}>
       <span
         aria-hidden="true"
-        className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] font-plex-mono text-xs font-medium text-[var(--oc-panel)]"
+        className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--oc-ink)] font-plex-mono text-[11px] font-medium text-[var(--oc-panel)]"
       >
         {n}
       </span>
-      <h2 className="flex-1 text-[15px] font-semibold text-[var(--oc-ink)]">{title}</h2>
+      <h2 className={`${fill ? "flex-1" : ""} text-sm font-semibold text-[var(--oc-ink)]`}>{title}</h2>
       {aside ? <span className="text-xs text-[var(--oc-muted3)]">{aside}</span> : null}
     </div>
   );
@@ -1517,7 +1507,7 @@ function SectionHead({ n, title, aside }: { n: number; title: string; aside?: st
 
 function SummaryRow({ label, value, mono = false }: { label: string; value: string | null; mono?: boolean }) {
   return (
-    <div className="flex justify-between gap-3 border-t border-[var(--oc-line2)] py-2.5 text-sm">
+    <div className="flex justify-between gap-3 border-t border-[var(--oc-line2)] py-2 text-[13px]">
       <span className="text-[var(--oc-muted3)]">{label}</span>
       <b className={`min-w-0 text-right font-medium text-[var(--oc-ink)] ${mono && value ? "font-plex-mono" : ""}`}>
         {value || <span className="font-normal text-[var(--oc-muted3)]">—</span>}
