@@ -15,9 +15,9 @@ export default async function OrderSettingsPage() {
   const settings = await getOrderSettings(prisma, user.tenantId);
 
   return (
-    <div className="p-4 sm:p-6 max-w-4xl w-full">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-[var(--oc-ink)]">Засварын хуудасны тохиргоо</h1>
+    <div className="p-4 sm:p-6 max-w-6xl w-full">
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold text-[var(--oc-ink)]">Засварын хуудасны тохиргоо</h1>
         <p className="text-sm text-[var(--oc-muted3)] mt-1">
           Дугаарлалт, нээх/хаах дүрэм, хүлээн авалтын шалгах жагсаалт, хэвлэх загвар.
         </p>
