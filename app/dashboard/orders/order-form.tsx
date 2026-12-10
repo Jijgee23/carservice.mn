@@ -821,7 +821,8 @@ export function OrderForm({
       wrapSelected
       searchable
       searchPlaceholder="Нэр, утас, регистрээр хайх…"
-      placeholder={customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —"}
+      // Шинэ хуудсанд шошгоны ард тайлбар байхгүй (нэг мөр) — хайх/бүртгэх зааврыг энд.
+      placeholder={isEdit ? (customers.length === 0 ? "— Бүртгэгдээгүй —" : "— Сонгох —") : "Нэр, утсаар хайх / бүртгэх"}
       options={customers.map((c) => {
         const d = customerDisplay(c);
         return {
@@ -1179,9 +1180,7 @@ export function OrderForm({
               >
                 Болих
               </button>
-            ) : (
-              "Утсаар шинээр бүртгэж болно"
-            )
+            ) : null
           }
         />
         <div className="flex items-start gap-2">

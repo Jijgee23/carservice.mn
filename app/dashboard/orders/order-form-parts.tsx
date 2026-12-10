@@ -31,7 +31,7 @@ export function NewFieldLabel({
     </>
   );
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex min-w-0 items-baseline justify-between gap-3 whitespace-nowrap">
       {htmlFor ? (
         <label id={id} htmlFor={htmlFor} className="text-[13px] font-semibold text-[var(--oc-ink)]">
           {text}
@@ -41,7 +41,7 @@ export function NewFieldLabel({
           {text}
         </span>
       )}
-      {aside ? <span className="text-xs text-[var(--oc-muted3)]">{aside}</span> : null}
+      {aside ? <span className="min-w-0 truncate text-xs text-[var(--oc-muted3)]">{aside}</span> : null}
     </div>
   );
 }
