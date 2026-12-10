@@ -166,7 +166,7 @@ export type BtnSize = "md" | "sm";
  * харагдацтай classNames хэрэгтэй болдог. */
 export function btnClass(variant: BtnVariant, size: BtnSize, className = ""): string {
   const sizeCls =
-    size === "sm" ? "px-3 py-1.5 text-xs rounded-lg" : "px-4 py-2.5 text-sm rounded-lg";
+    size === "sm" ? "px-3 py-1.5 text-xs rounded-lg" : "btn-md px-4 py-2.5 text-sm rounded-lg";
   const variantCls =
     variant === "primary"
       ? "bg-[var(--oc-accent-fill)] hover:bg-[var(--oc-accent-fill-hi)] text-[var(--oc-on-accent)] font-semibold"
@@ -288,7 +288,7 @@ export function ToggleChip({
   return (
     <label
       className={`
-        group inline-flex h-11 items-center justify-between gap-3
+        toggle-chip group inline-flex h-11 items-center justify-between gap-3
         rounded-xl border px-3.5
         text-xs font-medium whitespace-nowrap
         transition-all duration-200

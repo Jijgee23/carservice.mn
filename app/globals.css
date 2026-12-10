@@ -833,28 +833,42 @@ select.compact-input option:disabled {
   }
 }
 
-/* Тохиргооны хуудсууд (/dashboard/settings/**, app/dashboard/settings/layout.tsx):
-   нягт input (36px), жижиг label, 36px товч. `.auth-input` layer-гүй тул энд
-   өндрийг тогтооно; `h-11` (44px) utility-тай хуучин товч/toggle-уудыг ч
-   зөвхөн энэ scope-д 36px болгоно. */
-.settings-compact input.auth-input,
-.settings-compact select.auth-input,
-.settings-compact button.auth-input {
+/* Нягт форм — ажилтан (/dashboard), систем (/system) болон хэрэглэгчийн (Account)
+   app shell-ийн (`.app-content-offset`) доторх бүх форм. `.auth-input` анхдагч нь
+   ~46px (нэвтрэх хуудсуудад) — энд 36px. `.auth-input` layer-гүй тул utility-г
+   дардаг: өөрийн өндрийн класстай (h-8/h-9/h-10…) input-ийг `:not([class*="h-"])`
+   -ээр алгасаж, зөвхөн хуучин 44-48px (h-11/h-12)-ийг 36px болгоно. */
+.app-content-offset input.auth-input:not([class*="h-"]),
+.app-content-offset select.auth-input:not([class*="h-"]),
+.app-content-offset button.auth-input:not([class*="h-"]),
+.app-content-offset .auth-input.h-11,
+.app-content-offset .auth-input.h-12 {
   height: 2.25rem;
   padding-top: 0;
   padding-bottom: 0;
+}
+.app-content-offset .auth-input {
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   border-radius: 0.5rem;
 }
-.settings-compact textarea.auth-input {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+.app-content-offset textarea.auth-input {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
-.settings-compact .field-label {
+.app-content-offset .field-label {
   font-size: 0.75rem;
   line-height: 1rem;
 }
+/* Input-тэй нэг мөрөнд зогсох товч (Btn md ~40px) болон ToggleChip (h-11) → 36px. */
+.app-content-offset .btn-md {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.app-content-offset .toggle-chip.h-11 {
+  height: 2.25rem;
+}
+/* Тохиргооны хуудсууд: input-тэй зэрэгцдэг хуучин h-11 товчнуудыг ч 36px. */
 .settings-compact .h-11 {
   height: 2.25rem;
 }

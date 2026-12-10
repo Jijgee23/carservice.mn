@@ -2905,3 +2905,7 @@ BUG FIX: Ажилтны утас засахад буруу талбарт алд
 - Нийтлэг: `app/dashboard/settings/_components/compact.tsx` (Section, SwitchRow, Segmented — засварын тохиргооноос гаргасан; SwitchField = form-ын нягт switch; SettingsHeader). settings/layout.tsx `.settings-compact` scope: auth-input 36px, Field label 12px (`field-label` класс), h-11 → 36px.
 - Байгууллагын тохиргоо: толгой/лого жижиг, max-w-7xl төвд, panel p-4; Үндсэн мэдээлэл 3 баганат grid + switch мөрүүд (тайлбар нь мөр дотор), Хадгалах товч жижиг; сануулга, лого форм нягт.
 - Системийн: Нэгжүүд (2/3) + Мэдэгдэл (1/3) хоёр багана; нэгж нэмэх нэг мөрт форм. Ролийн эрх: 3 баганат карт, эрхийн бүлгүүд lg-д 2 багана (`PermissionSwitchList columns`). Багц: төлөв дээр, нягт карт/хүснэгт, жижиг товч.
+
+## 2026-12-10 — Системийн бүх формын input-ийг жижигрүүлсэн
+- globals.css: `.app-content-offset` (dashboard, /system, Account shell) доторх `.auth-input` 46px → 36px (өөрийн h-8/h-9/h-10 класстай нь хэвээр, h-11/h-12 → 36px), радиус 8px, textarea padding багассан; Field label 12px (`field-label`).
+- Input-тэй зэрэгцдэг Btn md (`btn-md`) болон ToggleChip (`toggle-chip`) мөн 36px. Нэвтрэх/landing хуудсууд өөрчлөгдөөгүй. Өмнөх `.settings-compact` input дүрмийг энэ ерөнхий дүрэм орлосон.
