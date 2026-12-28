@@ -11,6 +11,7 @@ import { parseDurationInput } from "@/lib/category-duration";
 import { prisma } from "@/lib/prisma";
 import { assertActiveSubscription } from "@/lib/subscription-server";
 import { CATEGORY_KINDS, categoryKindLabel, type CategoryKind } from "@/lib/categories";
+import { unstable_rethrow } from "next/navigation";
 
 export type CategoryActionState = {
   ok: boolean;
@@ -185,6 +186,7 @@ export async function createCategoryAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -254,6 +256,7 @@ export async function updateCategoryAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -325,6 +328,7 @@ export async function deleteCategoryAction(formData: FormData): Promise<ConfirmA
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { error: e instanceof Error ? e.message : "Алдаа" };
   }
   const id = s(formData, "id");
@@ -400,6 +404,7 @@ export async function bulkChangeCategorySystemKeyAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

@@ -35,6 +35,7 @@ import {
   type ListQueryParseError,
 } from "@/lib/list-query-params";
 import { customerRelationSearchClauses } from "@/lib/customers/customer-search";
+import { normalizedPlateSearchTerm } from "@/lib/list-search-terms";
 
 const ALLOWED_PARAMS = [
   "q",
@@ -99,8 +100,14 @@ export function parseVehicleListQuery(
 }
 
 function searchWhere(q: string): Prisma.TenantVehicleWhereInput["OR"] {
+  // Хадгалагдсан дугаар канон тул "1234 ABC" / "1234-авс" мэт бичиглэлийг
+  // normalizePlate-ээр тааруулсан нэмэлт clause (түүхий clause хэвээр).
+  const plate = normalizedPlateSearchTerm(q);
   return [
     { vehicle: { plate: { contains: q, mode: "insensitive" } } },
+    ...(plate
+      ? [{ vehicle: { plate: { contains: plate, mode: "insensitive" as const } } }]
+      : []),
     { vehicle: { make: { contains: q, mode: "insensitive" } } },
     { vehicle: { model: { contains: q, mode: "insensitive" } } },
     { vehicle: { vin: { contains: q, mode: "insensitive" } } },

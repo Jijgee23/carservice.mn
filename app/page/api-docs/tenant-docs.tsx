@@ -377,6 +377,8 @@ Res:  201 { "item": { "id": "...", "kind": "...", "description": "...", "quantit
           <Code>{`Req:  { "kind": "...", "description": "...", "quantity": 1, "unitPrice": 0 }  // бүгд заавал биш
       { "assignedToId": "..." | null }   // "item" горимд мөрийн засварчин солих — ГАНЦААРАА илгээнэ (null = хуудасны мастер).
                                          // Эрх: хуудсыг засах эрхтэй эсвэл тухайн мөрд өөрөө оноогдсон; бусдыг оноох/хасахад orders.assign.
+                                         // Мөрд оноогдсон засварчин (orders.viewOwn) захиалгыг «өөрийн» гэж харна: GET /orders жагсаалт, /orders/[id],
+                                         // /payments, /qpay, /items/history, оношилгооны тайлан (JSON, PDF); мөрийн явцыг зөвхөн өөрийн мөрөнд өөрчилнө.
 Res:  200 { "item": {...} }
 422  { "error": "Ажил бүрт засварчин оноох горим идэвхгүй байна.", "code": "ITEM_ASSIGNMENT_DISABLED" }
 404  { "error": "Засварын хуудас олдсонгүй." } | { "error": "Мөр олдсонгүй." }
@@ -432,6 +434,39 @@ Res:  201 { "payment": { ...дээрх payment бүтэц }, "order": { "paidAmo
       // CASH_SESSION_ENTRY_LOCKED: хаагдсан кассын ээлжид хамаарах төлбөрийг (аль ч арга) буцаах боломжгүй — 409 { "code": "CASH_SESSION_ENTRY_LOCKED", "error": "Хаагдсан ээлжийн гүйлгээг буцаах боломжгүй." } (POST /payments/[paymentId]/reverse, PATCH /payment {paymentStatus:"UNPAID"} бүгдийг буцаах). Бүгдийг буцаахад нэг ч түгжигдсэн төлбөр байвал бүхэлд нь татгалзана. Ээлжгүй (хуучин) бичлэг нээлттэй ээлжид буцаагдсаар байна. Иймээс хаагдсан ээлжид төлөгдсөн захиалгыг цуцлах, мөрийг засах/цуцлахад 422 { "code": "PAID_PAYMENT_LOCKED" } буцна («Төлбөр нь хаагдсан ээлжид бүртгэгдсэн тул захиалгыг цуцлах боломжгүй.» / «...мөрийг засах, цуцлах боломжгүй.») — энэ үед PAID_PAYMENT_EXISTS («эхлээд төлбөрийг буцаа») биш; payment.locked = true байгааг UI-д ашиглана.`}</Code>
         </Endpoint>
 
+        <Endpoint method="GET" path="/api/v1/orders/[id]/refunds" auth="bearer" bearerLabel={BEARER} tags={["Эрх: payments.view"]} title="Захиалгын төлбөрийн буцаалтууд (шинэ нь эхэнд) + буцааж болох дүн.">
+          <Code>{`Res: 200 { "refunds": [{ "id": "...", "orderId": "...", "branchId": "...", "amount": "20000", "method": "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER",
+                         "methodLabel": "Дансаар", "bankId": "..." | null, "bankLabel": "Хаан банк" | null, "bankHint": "..." | null,
+                         "reason": "Чанарын гомдол", "createdAt": "ISO", "createdBy": { "id": "...", "name": "Д Бат" },
+                         "voidedAt": null | "ISO", "voidedBy": null | {...}, "locked": false }],   // locked: кассын бичлэг нь хаагдсан ээлжид — хүчингүй болгохгүй
+           "paid": "100000",        // PAID төлбөрийн нийлбэр
+           "refunded": "20000",     // идэвхтэй (хүчингүй биш) буцаалтын нийлбэр
+           "refundable": "80000",   // paid − refunded
+           "canRefund": true }      // cash.manage эсэх (товч харуулах)
+      // Буцаалт захиалгын paidAmount / paymentStatus / авлагыг ӨӨРЧЛӨХГҮЙ — анхны төлбөр хэвээр, мөнгө буцаасныг тусад нь бүртгэнэ.`}</Code>
+        </Endpoint>
+
+        <Endpoint method="POST" path="/api/v1/orders/[id]/refunds" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage", "Багц идэвхтэй байх шаардлагатай"]} title="Үйлчлүүлэгчид мөнгө буцаасныг бүртгэх (хэсэгчилсэн дүнгээр ч болно, хаагдсан ээлжийн төлбөрт ч болно).">
+          <Code>{`Req:  { "amount": 20000, "method": "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER", "bankId"?: "<paymentAccountId>", "reason": "Чанарын гомдол" }
+      // BANK_TRANSFER/CARD үед bankId заавал (GET /banks?branchId=<захиалгын салбар>); QPAY-аар буцаахгүй. reason 2–500 тэмдэгт.
+Res:  201 { "refund": { ...дээрх бүтэц } }
+      // Захиалгын салбарын нээлттэй кассын ээлжид «Төлбөрийн буцаалт» (ORDER_REFUND) ЗАРЛАГА болж орно.
+403 { "code": "REFUND_FORBIDDEN" }
+409 { "code": "CASH_SESSION_CLOSED" }                // салбарт касс нээгээгүй
+422 { "code": "REFUND_EXCEEDS_PAID", "fieldErrors": { "amount": "Хамгийн ихдээ 80,000₮." } }   // нийт буцаалт > PAID
+422 { "code": "REFUND_INVALID", "fieldErrors": { "amount" | "method" | "reason": "..." } }
+422 PAYMENT_BANK_REQUIRED | PAYMENT_BANK_NOT_ENABLED | PAYMENT_BANK_TYPE_MISMATCH | PAYMENT_BANK_BRANCH_DISABLED`}</Code>
+        </Endpoint>
+
+        <Endpoint method="POST" path="/api/v1/orders/[id]/refunds/[refundId]/void" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage", "Багц идэвхтэй байх шаардлагатай"]} title="Алдаатай буцаалтыг хүчингүй болгох (кассын зарлагатай нь хамт).">
+          <Code>{`Req:  { "reason"?: "Буруу дүн" }   // заавал биш
+Res:  200 { "refund": { ..., "voidedAt": "ISO" } }
+404 { "code": "REFUND_NOT_FOUND" }
+409 { "code": "CASH_SESSION_ENTRY_LOCKED" }   // буцаалтын бичлэг хаагдсан ээлжид — хүчингүй болгохгүй
+409 { "code": "CASH_SESSION_CLOSED" }
+      // Буцаалттай захиалгын төлбөрийг цуцлахад (reverse / бүгдийг буцаах) үлдэх PAID < буцаалт болох бол 422 { "code": "PAYMENT_HAS_REFUNDS" }.`}</Code>
+        </Endpoint>
+
         <Endpoint method="GET" path="/api/v1/banks" auth="bearer" bearerLabel={BEARER} title="Тенантын идэвхтэй төлбөрийн аргууд (бэлэн, данс, POS) — төлбөрийн сонгогчид. Дансны дугаар бүтнээрээ.">
           <Code>{`Res: 200 { "accounts": [{ "id": "...", "type": "CASH" | "BANK_ACCOUNT" | "POS", "method": "CASH" | "BANK_TRANSFER" | "CARD", "name": "Хаан банк",
                           "accountNumber": "5012341234" | null, "accountNumberMasked": "••••1234", "terminalId": "..." | null, "merchantId": "..." | null, "isTest": false }],
@@ -442,7 +477,30 @@ Res:  201 { "payment": { ...дээрх payment бүтэц }, "order": { "paidAmo
       // Шинэ апп зөвхөн accounts-ийг ашиглана: method=CASH → type=CASH, method=BANK_TRANSFER → type=BANK_ACCOUNT, method=CARD → type=POS. isTest=true → «Туршилт» тэмдэг.
       // CASH (Бэлэн) мөр тенант бүрт автоматаар нэг (дансны дугааргүй, үргэлж идэвхтэй). Төлбөрт bank заавал биш: түүний id-г эсвэл bank-гүй илгээнэ.
       // accountNumberMasked нь хуучин аппуудад зориулж үлдсэн; дугаарыг бүтнээр харуулна.
-      // Шинэ тенант өгөгдмөлөөр данс/POS-гүй (хоосон accounts) — Банк хуудаснаас бүртгэнэ. Идэвхгүй болсон данс түүхэн бичлэгт label-ээ хадгална.`}</Code>
+      // Шинэ тенант өгөгдмөлөөр данс/POS-гүй (хоосон accounts) — Банк хуудаснаас бүртгэнэ. Идэвхгүй болсон данс түүхэн бичлэгт label-ээ хадгална.
+      // Query: branchId=<салбар>   // заавал биш — тухайн салбарт унтраасан данс/POS-ыг accounts-аас хасна (захиалгын салбарын id-г илгээнэ).
+      // accounts[].disabledBranchIds: ["..."] — энэ аргыг унтраасан салбарууд (CASH үргэлж []). Сервер төлбөр бүртгэхэд салбараар дахин шалгана:
+      // 422 { "code": "PAYMENT_BANK_BRANCH_DISABLED", "error": "Энэ төлбөрийн арга энэ салбарт идэвхгүй байна." }`}</Code>
+        </Endpoint>
+
+        <Endpoint method="GET" path="/api/v1/branches/[id]/payment-methods" auth="bearer" bearerLabel={BEARER} tags={["Эрх: branches.edit эсвэл cash.manage"]} title="Салбарын төлбөрийн аргууд — тенантын арга бүр энэ салбарт идэвхтэй эсэх. Анхдагч: бүгд идэвхтэй.">
+          <Code>{`Res: 200 { "branchId": "...",
+           "accounts": [{ "id": "...", "type": "CASH" | "BANK_ACCOUNT" | "POS", "name": "Хаан банк", "accountNumber": "..." | null, "terminalId": "..." | null,
+                          "isTest": false, "enabled": true, "configurable": true }],   // CASH: configurable=false, enabled=true үргэлж
+           "qpayAvailable": true,    // тенантын QPay идэвхтэй эсэх
+           "qpayEnabled": true }     // энэ салбарт QPay гарах эсэх
+404 { "code": "NOT_FOUND" }
+      // «Бусад» (OTHER) бүх салбарт үргэлж идэвхтэй.`}</Code>
+        </Endpoint>
+
+        <Endpoint method="PUT" path="/api/v1/branches/[id]/payment-methods" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage", "Багц идэвхтэй байх шаардлагатай"]} title="Салбарт унтраах төлбөрийн аргуудыг тохируулах (жагсаалтыг бүхэлд нь солино).">
+          <Code>{`Req:  { "disabledAccountIds": ["<paymentAccountId>", ...], "qpayDisabled"?: false }   // [] = бүгд идэвхтэй
+Res:  200 { ...GET-тэй ижил }
+403 CASH_MANAGE_FORBIDDEN
+404 { "code": "PAYMENT_ACCOUNT_NOT_FOUND" }   // салбар эсвэл арга олдсонгүй (өөр тенантынх)
+422 { "code": "PAYMENT_ACCOUNT_INVALID" }     // CASH-ыг унтраах, буруу body
+      // Унтраасан арга тухайн салбарын шинэ төлбөр, касс, тооцоонд татгалзагдана; өмнөх бүртгэл өөрчлөгдөхгүй.
+      // qpayDisabled=true → тухайн салбарын захиалгад QPay нэхэмжлэх үүсгэхэд 422 { "code": "QPAY_BRANCH_DISABLED" }; GET /orders/[id]/qpay → qpayEnabled=false.`}</Code>
         </Endpoint>
 
         <Endpoint method="GET" path="/api/v1/payment-accounts" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage"]} title="Төлбөрийн аргуудын удирдлагын жагсаалт. includeInactive=1 → идэвхгүйг оролцуулна.">
@@ -618,13 +676,21 @@ Res:  201 { "session": {
 
         <Endpoint method="GET" path="/api/v1/cash/sessions" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage"]} title="Кассын ээлжийн жагсаалт (нээсэн огноогоор шинэ нь эхэндээ).">
           <Code>{`Query: from=YYYY-MM-DD  to=YYYY-MM-DD (openedAt)  branchId  status=OPEN|CLOSED  page  pageSize
-Res: 200 { "sessions": [{ ...дээрх session бүтэц }], "pagination": {...} }
+Res: 200 { "sessions": [{ ...дээрх session бүтэц }], "pagination": {...},
+           "summary": {                       // ижил шүүлтүүрээр БҮХ хуудсыг хамарсан нэгтгэл
+             "sessionCount": 31, "openCount": 1, "closedCount": 30,
+             "income": "12500000", "expense": "800000", "net": "11700000",   // бүх арга, хүчингүйг хасаад
+             "discrepancyCount": 4,                                           // зөрүүтэй хаагдсан ээлж
+             "shortageCount": 3, "shortage": "45000",                         // дутуу (эерэг тоогоор)
+             "overageCount": 1, "overage": "5000" } }                         // илүү
 422 { "code": "CASH_FIELD_INVALID" | "CASH_DATE_INVALID" }`}</Code>
         </Endpoint>
 
         <Endpoint method="GET" path="/api/v1/cash/sessions/current" auth="bearer" bearerLabel={BEARER} tags={["Эрх: cash.manage"]} title="Салбарын одоогийн нээлттэй ээлж (шууд тооцоолсон expectedCash-тай).">
           <Code>{`Query: branchId=...   // ажиллах салбар (X-Working-Branch) тогтсон бол заавал биш
-Res: 200 { "branchId": "...", "session": { ...session бүтэц, "status": "OPEN" } | null }   // null = касс нээгдээгүй
+Res: 200 { "branchId": "...", "session": { ...session бүтэц, "status": "OPEN" } | null,   // null = касс нээгдээгүй
+           "previous": { "id": "...", "closedAt": "ISO", "closedBy": { "id", "name" }, "countedCash": "150000", "difference": "0" } | null }
+      // previous = салбарын сүүлд хаагдсан ээлж. Касс нээх үед openingCash-ийн анхдагч утга = previous.countedCash.
 422 { "code": "CASH_BRANCH_INVALID" }`}</Code>
         </Endpoint>
 
@@ -712,7 +778,7 @@ Res:  201 { "url": "/uploads/cash/{tenantId}/....jpg", "size": 12345, "mime": "i
         </Endpoint>
 
         <Endpoint method="GET" path="/api/v1/orders/[id]/qpay" auth="bearer" bearerLabel={BEARER} tags={["Эрх: payments.view"]} title="Засварын хуудасны идэвхтэй QPay нэхэмжлэхийг харах.">
-          <Code>{`Res: 200 { "qpayEnabled": true, "pending": { "id": "...", "qrImage": "...", "qrText": "...", "amount": "0", "urls": [...] } | null }
+          <Code>{`Res: 200 { "qpayEnabled": true /* тенантын QPay идэвхтэй ба захиалгын салбарт унтраагаагүй */, "pending": { "id": "...", "qrImage": "...", "qrText": "...", "amount": "0", "urls": [...] } | null }
 403 { "error": "Танд энэ засварын хуудсыг харах эрх байхгүй." }
 404 { "error": "Засварын хуудас олдсонгүй." }`}</Code>
         </Endpoint>

@@ -11,6 +11,13 @@
  * Харах: https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation
  */
 export async function register() {
+  // Бизнес бүхэлдээ Улаанбаатарын цагаар явдаг. Серверийн OS-ийн цагийн бүс өөр (жишээ нь UTC) байвал
+  // local-time ашигладаг тооцоо (нүүр хуудасны «өнөөдөр/энэ сар», графикийн өдрийн хуваалт) болон серверт
+  // рендерлэгдсэн огноо 8 цагаар зөрнө. Ил тохируулсан TZ байвал түүнийг хүндэтгэнэ.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    process.env.TZ ??= "Asia/Ulaanbaatar";
+  }
+
   await import("@/lib/env");
 
   if (process.env.NEXT_RUNTIME === "nodejs") {

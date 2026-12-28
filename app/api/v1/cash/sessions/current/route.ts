@@ -1,10 +1,11 @@
 import { jsonOk } from "@/lib/api";
 import { resolveWorkingBranch } from "@/lib/auth/api-branch";
 import { cashErrorResponse, requireCashApiUser } from "@/lib/cash/http";
-import { getCurrentSession, resolveSessionBranch } from "@/lib/cash/session";
+import { getCurrentSession, getLastClosedSessions, resolveSessionBranch } from "@/lib/cash/session";
 
 // GET /api/v1/cash/sessions/current?branchId=  (branchId optional when the working branch is pinned)
-// -> { branchId, session: CashSession | null }   // session = the branch's open session with live expectedCash
+// -> { branchId, session: CashSession | null, previous: LastClosedSession | null }
+//    session = the branch's open session with live expectedCash; previous = its last closed session (opening-cash default)
 export async function GET(req: Request) {
   const auth = await requireCashApiUser(req);
   if (auth.response) return auth.response;
@@ -13,8 +14,11 @@ export async function GET(req: Request) {
   const requested = new URL(req.url).searchParams.get("branchId");
   try {
     const branchId = resolveSessionBranch(auth.user, scopeResult.branchId, requested);
-    const session = await getCurrentSession({ actor: auth.user, scope: scopeResult.branchId, branchId });
-    return jsonOk({ branchId, session });
+    const [session, last] = await Promise.all([
+      getCurrentSession({ actor: auth.user, scope: scopeResult.branchId, branchId }),
+      getLastClosedSessions({ actor: auth.user, scope: scopeResult.branchId, branchIds: [branchId] }),
+    ]);
+    return jsonOk({ branchId, session, previous: last.get(branchId) ?? null });
   } catch (error) {
     return cashErrorResponse("sessions.current", error);
   }

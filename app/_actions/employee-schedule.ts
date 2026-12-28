@@ -13,6 +13,7 @@ import {
 } from "@/lib/employee-schedule-commands";
 import { prisma } from "@/lib/prisma";
 import { assertActiveSubscription } from "@/lib/subscription-server";
+import { unstable_rethrow } from "next/navigation";
 
 export type EmployeeScheduleActionState = {
   ok: boolean;
@@ -55,6 +56,7 @@ export async function upsertEmployeeShiftAction(
   try {
     auth = await authorize(userId);
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -97,7 +99,8 @@ export async function resetEmployeeShiftAction(formData: FormData): Promise<void
   let auth;
   try {
     auth = await authorize(userId);
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return;
   }
 
@@ -141,6 +144,7 @@ export async function bulkUpsertEmployeeShiftAction(
     await assertModuleEnabled(actor.tenantId, "enable_staff_schedule");
     await assertActiveSubscription(actor.tenantId);
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

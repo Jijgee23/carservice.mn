@@ -132,3 +132,43 @@ export async function confirmOrderQPayPayment(
     qpayPaymentId: check.paymentId,
   };
 }
+
+/**
+ * QPay callback-аас (нэвтэрсэн хэрэглэгчгүй) захиалгын QPay төлбөрийг баталгаажуулна.
+ * Дуудагч `setBypassContext()` тавьсан байх ёстой — tenant нь төлбөрийн мөрөөс л мэдэгдэнэ.
+ *
+ * Кассын орлогын бичилт (`CashTransaction.createdById`) заавал хэрэглэгч шаарддаг тул
+ * системийн нэрийн өмнөөс байгууллагын эзнийг (хамгийн анхны идэвхтэй owner) бүртгэнэ;
+ * аудитын тэмдэглэлд QPay callback гэдэг нь `qpayPaymentId`-аар мөрдөгдөнө.
+ * Алдаа шидэхгүй — callback үргэлж хариу авах ёстой.
+ */
+export async function reconcileOrderQPayPayment(paymentId: string): Promise<{ ok: boolean; paid: boolean }> {
+  try {
+    const payment = await prisma.orderPayment.findFirst({
+      where: { id: paymentId, method: "QPAY" },
+      select: { id: true, tenantId: true, status: true },
+    });
+    if (!payment) return { ok: false, paid: false };
+    if (payment.status === "PAID") return { ok: true, paid: true };
+    if (payment.status !== "PENDING") return { ok: true, paid: false };
+    const owner = await prisma.user.findFirst({
+      where: { tenantId: payment.tenantId, isOwner: true, isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (!owner) {
+      console.error("[orders/qpay/callback] tenant has no active owner to attribute the payment to");
+      return { ok: false, paid: false };
+    }
+    const result = await confirmOrderQPayPayment(payment.tenantId, owner.id, payment.id);
+    if (!result.ok) {
+      // Provider text stays server-side.
+      console.error("[orders/qpay/callback] confirm failed:", payment.id, result.reason);
+      return { ok: false, paid: false };
+    }
+    return { ok: true, paid: result.paid };
+  } catch (error) {
+    console.error("[orders/qpay/callback] failed:", error instanceof Error ? error.name : "UnknownError");
+    return { ok: false, paid: false };
+  }
+}

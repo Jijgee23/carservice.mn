@@ -674,7 +674,8 @@ export async function rescheduleAppointmentCommand(input: {
 
   const previous = appt.requestedAt;
   await prisma.$transaction(async (tx) => {
-    await tx.appointment.update({ where: { id: appt.id }, data: { requestedAt } });
+    // Шинэ цагт сануулга дахин явах ёстой — өмнөх цагийн сануулга илгээгдсэн тэмдэглэгээг арилгана.
+    await tx.appointment.update({ where: { id: appt.id }, data: { requestedAt, reminderSentAt: null } });
     await logAudit(
       {
         tenantId: appt.tenantId,

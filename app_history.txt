@@ -2934,3 +2934,18 @@ BUG FIX: Ажилтны утас засахад буруу талбарт алд
 ## 2026-12-10 — Засвар: нягт input-ийн CSS дүрэм огт ажиллаагүй байсан
 - `:not([class*="h-"])` нь "auth-input" класс өөрөө "h-" агуулдаг тул бүх input-ийг алгасаж, 36px дүрэм хэзээ ч таардаггүй байсан (зөвхөн CSS module-тай талбарууд 36px). `:not([class*=" h-"]):not([class^="h-"])` болгосон.
 - Локал headless Chrome-оор (түр session, дараа нь устгасан) хэмжиж баталгаажуулсан: /dashboard/orders/new дээр үйлчлүүлэгч 47 → 36px, /dashboard/settings input-ууд 36px.
+
+## 2026-12-28 — Ашиглалтын эрсдэлийн аудит + засвар (transaction, QPay, эрх, хайлт)
+- **`prisma.$transaction(async tx => …)` жинхэнэ transaction болсон** (lib/prisma.ts `runTenantTransaction`): өмнө нь RLS extension `tx.*` дуудлага бүрийг тусдаа batch-д ороодог байсан тул rollback хийдэггүй, `FOR UPDATE` барьдаггүй байв (25 файл, 47 дуудлага — касс нээх/хаах, гар бичилт, тооллого, багцын төлбөр г.м.). Одоо суурь client-ийн нэг холболт дээр, RLS тохиргоог эхэнд нь нэг удаа тавина. Массив (batch) хэлбэр хэвээр, атом БИШ. Локал DB дээр read-only probe-оор баталсан (нэг txid, түгжээ барина).
+  - `logAudit` tx client-тэй үед алдааг залгихгүй (aborted transaction чимээгүй ROLLBACK болохоос сэргийлнэ).
+- Багцын төлбөр: эрт сунгахад үлдсэн төлбөртэй өдөр хадгалагдана (ижил багц, туршилт биш). expire-subscriptions cron PENDING төлбөрийг цуцлахаас өмнө QPay-ээс шалгаж, төлөгдсөн бол идэвхжүүлнэ.
+- Захиалгын QPay: callback route нэмсэн (`/api/v1/orders/qpay/callback?payment_id=`), invoice үүсгэхдээ callback_url дамжуулна — ажилтан QR дэлгэцээ хаасан ч төлбөр бүртгэгдэнэ (кассын орлогыг байгууллагын эзний нэрээр).
+- Салбарын төлбөрийн арга: салбарт оноогдсон ажилтан зөвхөн өөрийн салбарынхыг өөрчилнө (бусад салбарт 404).
+- Тооллого: зөрүү хэрэглэхэд үлдэгдэл хасах болвол бүхэлд нь буцааж `STOCK_COUNT_STOCK_MOVED` (409).
+- Тооцоо цуцлах: буцаалт бүртгэлтэй захиалгад `PAYMENT_HAS_REFUNDS` (422). Буцаалтын мөртэй захиалга устгахад 500-ын оронд `ORDER_HAS_REFUNDS` (422).
+- Ажилтан цаг шилжүүлэхэд `reminderSentAt` тэглэгдэнэ (шинэ цагт сануулга дахин явна).
+- SMS: gateway дуудлагад 8с timeout; прод-д тохиргоо дутуу бол error лог; хэрэглэгчийн апп-ын нэвтрэх OTP илгээгдээгүй бол 502.
+- Server action-ууд: 21 файлын 60 catch блокт `unstable_rethrow` — session дууссан үед «NEXT_REDIRECT» бичвэр гарахаа больж нэвтрэх хуудас руу шилжинэ.
+- Хайлт: захиалга/машин/харилцагчийн хайлт дугаар (зай, зураас, жижиг үсэг, төстэй латин үсэг) болон утас (зай, зураас)-ыг normalize хийнэ (`lib/list-search-terms.ts`).
+- DB: `ServiceOrder(tenantId, createdAt)`, `(tenantId, completedAt)` индекс (migration 20261228100000).
+- Ops: `GET /api/health` (DB `SELECT 1`, 200/503); серверийн TZ анхдагч Asia/Ulaanbaatar (instrumentation.ts); deploy.sh migration орж ирсэн үед өмнө нь `pg_dump` (~/backups, сүүлийн 10); docs-д service-reminders cron мөр нэмсэн.

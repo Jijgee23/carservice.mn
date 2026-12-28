@@ -7,6 +7,7 @@ import { canEdit } from "@/lib/auth/roles";
 import { toggleEmployeeRestriction } from "@/lib/employees/restrictions";
 import { prisma } from "@/lib/prisma";
 import { assertActiveSubscription } from "@/lib/subscription-server";
+import { unstable_rethrow } from "next/navigation";
 
 /**
  * Ажилтны НЭГ эрхийг шууд асаах/унтраана (switch): allowed=false → энэ ажилтнаас хасна, true → сэргээнэ.
@@ -25,6 +26,7 @@ export async function toggleEmployeeRestrictionAction(
   try {
     await assertActiveSubscription(me.tenantId);
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Багцын хугацаа дууссан." };
   }
 

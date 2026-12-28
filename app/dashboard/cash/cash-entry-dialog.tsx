@@ -7,7 +7,7 @@ import { FormError } from "@/app/_components/auth-shell";
 import { DatePicker } from "@/app/_components/date-picker";
 import { Btn, Field } from "@/app/_components/landing-ops-ui";
 import { Modal } from "@/app/_components/modal";
-import { PaymentMethodModal, choiceBankValue, paymentChoiceSummary, type PaymentAccountOption, type PaymentChoice } from "../_components/payment-method-modal";
+import { PaymentMethodModal, accountsForBranch, choiceBankValue, paymentChoiceSummary, type PaymentAccountOption, type PaymentChoice } from "../_components/payment-method-modal";
 import { PosSimulatorModal } from "../_components/pos-simulator";
 import { formatPriceInput, liveFormatPriceInput } from "@/lib/orders";
 import { CustomerPicker } from "./customer-picker";
@@ -140,7 +140,7 @@ export function CashCreateButton(props: Props) {
   );
 }
 
-function CashEntryForm({ direction, types, branches, defaultBranchId, branchPinned, banks, canManageAccounts, today, openBranchIds, onDone }: Props & { onDone: () => void }) {
+function CashEntryForm({ direction, types, branches, defaultBranchId, branchPinned, banks: allBanks, canManageAccounts, today, openBranchIds, onDone }: Props & { onDone: () => void }) {
   const isIncome = direction === "INCOME";
   const [choice, setChoice] = useState<PaymentChoice>({ method: "CASH", bank: "" });
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -149,6 +149,12 @@ function CashEntryForm({ direction, types, branches, defaultBranchId, branchPinn
   const posConfirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [branchId, setBranchId] = useState(defaultBranchId);
+  const banks = accountsForBranch(allBanks, branchId);
+  // Төлбөрийн арга салбараар: switching branch drops a chosen account that the new branch turned off.
+  function changeBranch(value: string) {
+    setBranchId(value);
+    if (choice.bank && !accountsForBranch(allBanks, value).some((b) => b.id === choice.bank)) setChoice({ method: "CASH", bank: "" });
+  }
   const sessionClosed = !openBranchIds.includes(branchId);
   const [attachment, setAttachment] = useState<{ path: string; name: string } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -230,7 +236,7 @@ function CashEntryForm({ direction, types, branches, defaultBranchId, branchPinn
               </div>
             </>
           ) : (
-            <select id="cash-branch" name="branchId" required value={branchId} onChange={(e) => setBranchId(e.target.value)} className="compact-input w-full">
+            <select id="cash-branch" name="branchId" required value={branchId} onChange={(e) => changeBranch(e.target.value)} className="compact-input w-full">
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

@@ -8,6 +8,7 @@ import {
   setTenantQPayEnabled,
   TENANT_QPAY_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/tenant-qpay-settings";
+import { unstable_rethrow } from "next/navigation";
 
 // Бизнес логик нь lib/tenant-qpay-settings.ts-д — мобайл staff API
 // (app/api/v1/tenant/qpay/**) мөн адил функцуудыг дуудна.
@@ -43,6 +44,7 @@ export async function saveTenantQPayAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -76,6 +78,7 @@ export async function setTenantQPayEnabledAction(enabled: boolean): Promise<Tena
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const result = await setTenantQPayEnabled(user, enabled);

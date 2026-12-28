@@ -97,7 +97,11 @@ export async function logAudit(
       },
     });
   } catch (err) {
-    // Аудит лог унавал үндсэн үйлдлийг алдагдуулахгүй
+    // Transaction дотор (tx client) унавал Postgres transaction aborted болж,
+    // дараагийн бичилтүүд болон COMMIT чимээгүй ROLLBACK болно — алдааг залгиж
+    // "амжилттай" гэж буцаахын оронд үндсэн үйлдлийг ил унагана.
+    if (client !== prisma) throw err;
+    // Transaction-оос гадуур: аудит лог унавал үндсэн үйлдлийг алдагдуулахгүй
     console.warn("[audit] log failed:", err);
   }
 }

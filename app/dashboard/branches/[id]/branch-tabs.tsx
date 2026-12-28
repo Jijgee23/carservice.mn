@@ -121,6 +121,7 @@ export function BranchSettingsTab({
   canToggle,
   canRemove,
   reviewsHref,
+  paymentMethods,
 }: {
   branch: {
     id: string;
@@ -133,6 +134,8 @@ export function BranchSettingsTab({
   canToggle: boolean;
   canRemove: boolean;
   reviewsHref: string | null;
+  /** «Төлбөрийн аргууд» хэсэг (BranchPaymentMethodsSection) — салбарын тохиргооны картын доор. */
+  paymentMethods?: React.ReactNode;
 }) {
   const primaryLocked = branch.isPrimary && branch.isActive;
   return (
@@ -202,6 +205,8 @@ export function BranchSettingsTab({
           ) : null}
         </SettingRow>
       </section>
+
+      {paymentMethods}
 
       {canRemove ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-red-500/30 bg-red-500/[0.04] p-5">

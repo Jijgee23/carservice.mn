@@ -30,6 +30,7 @@ export type StockCountErrorCode =
   | "STOCK_COUNT_NOT_DRAFT"
   | "STOCK_COUNT_EMPTY"
   | "STOCK_COUNT_NOTHING_COUNTED"
+  | "STOCK_COUNT_STOCK_MOVED"
   | "STOCK_COUNT_INVALID";
 
 export class StockCountError extends Error {
@@ -200,7 +201,7 @@ export async function completeStockCount(input: { actor: StockCountActor; countI
   const { actor } = input;
   assertEdit(actor);
   const tenantId = actor.tenantId;
-  return prisma.$transaction(async (tx) => {
+  return await prisma.$transaction(async (tx) => {
     const count = await loadDraft(tx, tenantId, input.countId);
     const lines = await tx.stockCountLine.findMany({
       where: { countId: count.id, tenantId },
@@ -224,6 +225,17 @@ export async function completeStockCount(input: { actor: StockCountActor; countI
       if (diff.isZero() || !l.serviceId) continue;
       const applied = await tx.service.updateMany({ where: { id: l.serviceId, tenantId, type: "GOODS" }, data: { stock: { increment: diff } } });
       if (applied.count === 0) continue; // the item was deleted meanwhile; the line keeps the record
+      // Тооллогын явцад зарагдсан/зарлагадсан бараа: зөрүүг шууд хэрэглэвэл үлдэгдэл хасах болно. Бүхэлд нь буцаана
+      // (жинхэнэ transaction) — хэрэглэгч тухайн барааг дахин тоолж хадгалаад дуусгана.
+      const after = await tx.service.findFirst({ where: { id: l.serviceId, tenantId }, select: { stock: true } });
+      if (after?.stock != null && after.stock.isNegative()) {
+        throw new StockCountError(
+          `«${l.name}» барааны үлдэгдэл тооллогын явцад өөрчлөгдсөн тул зөрүүг хэрэглэвэл хасах (${after.stock.toString()}) болно. Энэ барааг дахин тоолж хадгалаад дуусгана уу.`,
+          "STOCK_COUNT_STOCK_MOVED",
+          409,
+          { [l.id]: "Үлдэгдэл өөрчлөгдсөн — дахин тоолно уу." },
+        );
+      }
       await logAudit({
         tenantId, userId: actor.id, entity: "Service", entityId: l.serviceId, action: "STOCK_CHANGE",
         summary: `${diff.isPositive() ? "+" : "−"}${diff.abs().toString()}${l.unit ? ` ${l.unit}` : ""} (тооллого ${label})`,
@@ -243,7 +255,7 @@ export async function completeStockCount(input: { actor: StockCountActor; countI
 export async function cancelStockCount(input: { actor: StockCountActor; countId: string }) {
   const { actor } = input;
   assertEdit(actor);
-  return prisma.$transaction(async (tx) => {
+  return await prisma.$transaction(async (tx) => {
     const count = await loadDraft(tx, actor.tenantId, input.countId);
     const done = await tx.stockCount.updateMany({ where: { id: count.id, tenantId: actor.tenantId, status: "DRAFT" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
     if (done.count !== 1) throw new StockCountError("Энэ тооллого аль хэдийн хаагдсан.", "STOCK_COUNT_NOT_DRAFT", 409);

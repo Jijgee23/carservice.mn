@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { canEdit } from "@/lib/auth/roles";
 import { prisma } from "@/lib/prisma";
 import { addTenantPhotos, removeTenantPhoto } from "@/lib/tenant-photos";
+import { unstable_rethrow } from "next/navigation";
 
 // Шалгалт + DB логик lib/tenant-photos.ts-д (мобайл API app/api/v1/tenant/photos/** мөн адил кодыг дууддаг).
 // Эрх: байгууллагын зураг → зөвхөн эзэн (лого-той адил); салбарын зураг → branches.edit.
@@ -38,6 +39,7 @@ export async function addTenantPhotosAction(_prev: PhotoActionState, formData: F
   try {
     actor = await authorize(branchId);
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

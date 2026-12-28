@@ -4,7 +4,7 @@
 import { assertModuleEnabled } from "@/lib/plan-modules-server";
 import type { ConfirmActionResult } from "@/lib/confirm-action";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Prisma } from "@/app/generated/prisma/client";
 import { logAudit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
@@ -143,6 +143,7 @@ export async function createTemplateAction(
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -210,6 +211,7 @@ export async function updateTemplateAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

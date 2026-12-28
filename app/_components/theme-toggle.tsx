@@ -23,7 +23,8 @@ const MoonIcon = (
 export function ThemeToggle({
   variant = "full",
 }: {
-  variant?: "full" | "icon";
+  // "boxed": ерөнхий header-ийн 44px хүрээтэй товч.
+  variant?: "full" | "icon" | "boxed";
 }) {
   const [light, setLight] = useState(true);
   const [ready, setReady] = useState(false);
@@ -46,6 +47,20 @@ export function ThemeToggle({
   }
 
   const label = light ? "Бараан горим" : "Гэрэлт горим";
+
+  if (variant === "boxed") {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={label}
+        title={label}
+        className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--oc-line2)] bg-[var(--oc-panel)] text-[var(--oc-muted)] transition-colors hover:bg-[var(--oc-panel2)] hover:text-[var(--oc-ink)]"
+      >
+        {ready ? (light ? MoonIcon : SunIcon) : SunIcon}
+      </button>
+    );
+  }
 
   if (variant === "icon") {
     return (

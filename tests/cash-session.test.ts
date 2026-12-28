@@ -331,7 +331,15 @@ test("every cashTransaction create/createMany site is a known ledger write path 
   const files = [...(await walk("lib")), ...(await walk("app/api")), ...(await walk("app/_actions"))].filter((f) => !f.includes("generated"));
   const writers: string[] = [];
   for (const f of files) if (/cashTransaction\.(create|createMany)\(/.test(await src(f))) writers.push(f);
-  assert.deepEqual(writers.sort(), ["lib/cash/ledger.ts", "lib/cash/settlement.ts", "lib/cash/sync.ts"], "a new ledger write path must be added here AND attach the open session");
+  assert.deepEqual(writers.sort(), ["lib/cash/ledger.ts", "lib/cash/settlement.ts", "lib/cash/sync.ts", "lib/orders/order-refund-commands.ts"], "a new ledger write path must be added here AND attach the open session");
+
+  // Order refund (OrderRefund): user money write — open register required, entry attached to that session in the same tx.
+  const refunds = await src("lib/orders/order-refund-commands.ts");
+  const refundFn = refunds.slice(refunds.indexOf("export async function createOrderRefundCommand"), refunds.indexOf("export async function voidOrderRefundCommand"));
+  assert.match(refundFn, /assertCashSessionOpen\(tx, tenantId, order\.branchId, registerClosed\)/);
+  assert.match(refundFn, /resolveCashSessionId\(tx, \{ tenantId, branchId: order\.branchId, method: v\.method \}\)/);
+  assert.ok(refundFn.indexOf("resolveCashSessionId") < refundFn.indexOf("tx.cashTransaction.create"));
+  assert.match(refundFn.slice(refundFn.indexOf("tx.cashTransaction.create")), /\r?\n\s*sessionId,\r?\n/);
 
   const ledger = await src("lib/cash/ledger.ts");
   const createFn = ledger.slice(ledger.indexOf("export async function createCashEntry"), ledger.indexOf("export async function runVoidCashEntry"));

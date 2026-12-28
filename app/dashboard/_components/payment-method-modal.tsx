@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Btn } from "@/app/_components/landing-ops-ui";
-import { PAYMENT_ACCOUNTS_ADD_LINK, PAYMENT_ACCOUNTS_EMPTY, TEST_BADGE } from "@/lib/payment-accounts";
+import { PAYMENT_ACCOUNTS_ADD_LINK, PAYMENT_ACCOUNTS_EMPTY, TEST_BADGE, accountsForBranch } from "@/lib/payment-accounts";
 import { formatPriceInput, liveFormatPriceInput } from "@/lib/orders";
 import { DialogShell, PosSimulator } from "./pos-simulator";
 
@@ -16,7 +16,11 @@ export type PaymentAccountOption = {
   accountNumber: string | null;
   terminalId: string | null;
   isTest: boolean;
+  /** Branches that turned this account off (Төлбөрийн арга салбараар); see accountsForBranch. */
+  disabledBranchIds?: string[];
 };
+
+export { accountsForBranch };
 
 type Base = {
   open: boolean;

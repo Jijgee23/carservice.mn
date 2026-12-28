@@ -3,7 +3,7 @@ import { Chip } from "@/app/_components/landing-ops-ui";
 import type { requireUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/roles";
 import { effectiveBranchScope } from "@/lib/cash/scope";
-import { getCurrentSession } from "@/lib/cash/session";
+import { getCurrentSession, getLastClosedSessions } from "@/lib/cash/session";
 import { formatTugrik } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
 import { sessionTotals } from "./cash/sessions/method-breakdown";
@@ -42,7 +42,11 @@ export async function CashOverview({ user, compact = false }: { user: User; comp
   });
   if (branches.length === 0) return null;
   const shown = branches.slice(0, MAX_BRANCHES);
-  const sessions = await Promise.all(shown.map((b) => getCurrentSession({ actor: user, branchId: b.id })));
+  const [sessions, lastClosed] = await Promise.all([
+    Promise.all(shown.map((b) => getCurrentSession({ actor: user, branchId: b.id }))),
+    // «Касс нээх»: эхний үлдэгдлийг өмнөх ээлжийн тоолсон дүнгээр бөглөнө.
+    getLastClosedSessions({ actor: user, branchIds: shown.map((b) => b.id) }),
+  ]);
   // Ганц салбартай бол салбарын нэрийг харуулахгүй.
   const single = branches.length === 1;
 
@@ -102,7 +106,7 @@ export async function CashOverview({ user, compact = false }: { user: User; comp
               ) : (
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm text-[var(--oc-muted3)]">Касс нээгдээгүй байна.</p>
-                  <OpenSessionButton branchId={b.id} branchName={b.name} />
+                  <OpenSessionButton branchId={b.id} branchName={b.name} previous={lastClosed.get(b.id) ?? null} />
                 </div>
               )}
             </div>

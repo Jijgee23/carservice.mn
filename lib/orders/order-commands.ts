@@ -878,6 +878,15 @@ export async function deleteOrderCommand(input: {
           "PAID_PAYMENT_EXISTS",
         );
       }
+      // OrderRefund rows (live or voided) keep a Restrict FK on the order: money history must not vanish with it.
+      const refundRow = await tx.orderRefund.findFirst({ where: { orderId, tenantId: actor.tenantId }, select: { id: true } });
+      if (refundRow) {
+        throw new OrderCommandError(
+          "Энэ засварын хуудсанд буцаалтын бүртгэл байгаа тул устгах боломжгүй. Цуцлах төлөвт шилжүүлнэ үү.",
+          422,
+          "ORDER_HAS_REFUNDS",
+        );
+      }
       // Never delete a pending QPay row whose invoice was not cancelled at QPay first (appeared after the pre-step).
       const unhandledQPay = await tx.orderPayment.findFirst({
         where: { orderId, tenantId: actor.tenantId, method: "QPAY", status: "PENDING", qpayInvoiceId: { not: null }, id: { notIn: providerCancelled } },

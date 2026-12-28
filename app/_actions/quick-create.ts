@@ -7,6 +7,7 @@ import { assertActiveSubscription } from "@/lib/subscription-server";
 import { CustomerCommandError, createCustomerCommand } from "@/lib/customers/customer-commands";
 import { createCustomerFromPlate } from "@/lib/customers/customer-from-plate";
 import { VehicleCommandError, createVehicleCommand } from "@/lib/vehicles/vehicle-commands";
+import { unstable_rethrow } from "next/navigation";
 
 // Захиалга үүсгэх явцад үйлчлүүлэгч / машин шинээр бүртгэх — хуудас сольж redirect
 // хийхгүй, шинээр үүсгэсэн бичлэгийг буцаана.
@@ -47,6 +48,7 @@ export async function quickCreateCustomerAction(input: {
   try {
     user = await authorize("customers");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -110,6 +112,7 @@ export async function quickCreateCustomerFromPlateAction(input: {
   try {
     user = await authorize("customers");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   try {
@@ -168,6 +171,7 @@ export async function quickCreateVehicleAction(input: {
   try {
     user = await authorize("vehicles");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

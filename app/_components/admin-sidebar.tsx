@@ -253,16 +253,6 @@ const secondaryItems: NavItem[] = [
       </svg>
     ),
   },
-  {
-    href: "/dashboard/profile",
-    label: "Профайл",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
-    ),
-  },
 ];
 
 // Өдөр тутмын ажил (хуудас, цаг захиалга, үйлчлүүлэгч, касс) дээр, удирдлагын
@@ -539,72 +529,22 @@ const activePillClasses =
 const inactivePillClasses =
   "text-[var(--oc-muted)] hover:bg-white/[0.04] hover:text-[var(--oc-ink)]";
 
-// Хэрэглэгчийн footer — нэр, и-мэйл, гарах товч. Collapsed үед зөвхөн
-// avatar + icon товчнууд төвд эгнэнэ.
-function SidebarUserFooter({
-  initials,
-  userName,
-  userEmail,
-  collapsed = false,
-}: {
-  initials: string;
-  userName: string;
-  userEmail: string;
-  collapsed?: boolean;
-}) {
-  if (collapsed) {
-    return (
-      <div className="p-3 border-t border-[var(--oc-line2)] flex flex-col items-center gap-2">
-        <Link
-          href="/dashboard/profile"
-          title={userName}
-          className="w-8 h-8 rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-xs font-bold text-[var(--oc-ink2)] shrink-0"
-        >
-          {initials}
-        </Link>
-        <ThemeToggle variant="icon" />
-        <form action={signOutAction}>
-          <button
-            type="submit"
-            title="Гарах"
-            className="p-2 rounded-lg text-[var(--oc-muted)] hover:text-[var(--oc-ink)] hover:bg-white/[0.06] transition-colors"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </button>
-        </form>
-      </div>
-    );
-  }
-
+// Mobile drawer-ийн footer — горим солих + гарах. Desktop дээр эдгээр нь
+// ерөнхий header-т (app/dashboard/layout.tsx), аватар/профайл нь header-ийн аватар.
+function DrawerFooter() {
   return (
-    <div className="p-3 border-t border-[var(--oc-line2)] space-y-2">
-      <Link
-        href="/dashboard/profile"
-        className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white/[0.04] transition-colors"
-      >
-        <div className="w-8 h-8 rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-xs font-bold text-[var(--oc-ink2)] shrink-0">
-          {initials}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-[var(--oc-ink2)] truncate">
-            {userName}
-          </div>
-          <div className="text-xs text-[var(--oc-muted3)] truncate">{userEmail}</div>
-        </div>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--oc-muted3)] shrink-0">
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
-      </Link>
+    <div className="p-3 border-t border-[var(--oc-line2)] space-y-1">
       <ThemeToggle />
       <form action={signOutAction}>
         <button
           type="submit"
-          className="w-full text-sm text-[var(--oc-muted)] hover:text-[var(--oc-ink)] transition-colors px-3 py-2 rounded-xl hover:bg-white/[0.04] text-left"
+          className="w-full flex items-center gap-3 text-sm text-[var(--oc-muted)] hover:text-[var(--oc-ink)] transition-colors px-3 py-2 rounded-xl hover:bg-white/[0.04] text-left"
         >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--oc-muted3)]" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
           Гарах
         </button>
       </form>
@@ -613,9 +553,6 @@ function SidebarUserFooter({
 }
 
 export function AdminSidebar({
-  userName,
-  userEmail,
-  initials,
   tenantName,
   tenantLogoUrl,
   isOwner,
@@ -624,9 +561,6 @@ export function AdminSidebar({
   singleBranchNav = null,
   notificationUnread,
 }: {
-  userName: string;
-  userEmail: string;
-  initials: string;
   tenantName: string;
   tenantLogoUrl?: string | null;
   isOwner: boolean;
@@ -681,12 +615,6 @@ export function AdminSidebar({
       />
 
 
-      <SidebarUserFooter
-        initials={initials}
-        userName={userName}
-        userEmail={userEmail}
-        collapsed={collapsed}
-      />
     </aside>
   );
 }
@@ -865,8 +793,6 @@ function NavGroupItem({
 }
 
 export function MobileTopbar({
-  userName,
-  userEmail,
   tenantName,
   tenantLogoUrl,
   initials,
@@ -876,8 +802,6 @@ export function MobileTopbar({
   singleBranchNav = null,
   notificationUnread,
 }: {
-  userName: string;
-  userEmail: string;
   tenantName: string;
   tenantLogoUrl?: string | null;
   initials: string;
@@ -951,9 +875,13 @@ export function MobileTopbar({
               className="inline-flex items-center justify-center rounded-lg p-1.5 text-[var(--oc-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--oc-ink)]"
             />
             <StaffNotificationBell initialUnread={notificationUnread} />
-            <div className="w-8 h-8 rounded-full border border-[var(--oc-line)] bg-[var(--oc-panel2)] flex items-center justify-center text-xs font-bold text-[var(--oc-ink2)] shrink-0">
+            <Link
+              href="/dashboard/profile"
+              aria-label="Профайл"
+              className="w-8 h-8 rounded-full bg-[var(--oc-ink)] flex items-center justify-center text-xs font-bold text-[var(--oc-panel)] shrink-0"
+            >
               {initials}
-            </div>
+            </Link>
           </div>
         </div>
       </header>
@@ -1013,11 +941,7 @@ export function MobileTopbar({
           />
 
 
-          <SidebarUserFooter
-            initials={initials}
-            userName={userName}
-            userEmail={userEmail}
-          />
+          <DrawerFooter />
         </aside>
       </div>
     </>

@@ -9,6 +9,7 @@ import {
   updateTenantProfile,
   validateReminderLead,
 } from "@/lib/tenant-settings";
+import { unstable_rethrow } from "next/navigation";
 
 // Шалгалт + DB логик lib/tenant-settings.ts-д (мобайл API
 // app/api/v1/tenant/** мөн адил кодыг дууддаг).
@@ -40,6 +41,7 @@ export async function updateTenantAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -75,6 +77,7 @@ export async function updateAppointmentReminderLeadAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -102,6 +105,7 @@ export async function uploadTenantLogoAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

@@ -3,7 +3,7 @@
 
 import type { ConfirmActionResult } from "@/lib/confirm-action";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canCreate, canDelete, canEdit, hasPermission } from "@/lib/auth/roles";
 import { isValidOrgRegnum } from "@/lib/customers/org-regnum";
@@ -104,6 +104,7 @@ export async function createCustomerAction(
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -135,6 +136,7 @@ export async function updateCustomerAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -190,6 +192,7 @@ export async function sendCustomerBroadcastAction(
   try {
     await assertActiveSubscription(user.tenantId);
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа гарлаа." };
   }
 

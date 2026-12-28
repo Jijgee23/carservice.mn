@@ -88,6 +88,8 @@ const PUBLIC: Record<string, string> = {
   "POST appointments/qpay/callback": "QPay webhook",
   "GET subscriptions/qpay/callback": "QPay webhook",
   "POST subscriptions/qpay/callback": "QPay webhook",
+  "GET orders/qpay/callback": "QPay webhook",
+  "POST orders/qpay/callback": "QPay webhook",
 };
 
 /** Нэвтрэлтийг handler-ийн оронд тусдаа helper хийдэг route-ууд: тэр helper нь жинхэнэ auth дуудах ёстой. */

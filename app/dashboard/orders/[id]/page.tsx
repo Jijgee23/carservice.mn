@@ -49,12 +49,15 @@ import { IntakeRecord } from "./intake-record";
 import { parseChecklistSnapshot } from "@/lib/orders/order-settings";
 import { OrderItems } from "./order-items";
 import { OrderPaymentsList } from "./order-payments-list";
+import { OrderRefunds } from "./order-refunds";
+import { canManageRefunds, listOrderRefunds } from "@/lib/orders/order-refund-commands";
 import { openSessionBranchIds } from "../../cash/open-sessions";
 import { PAYMENT_LEDGER_SELECT } from "@/lib/orders/order-payment-commands";
 import { PAID_PAYMENT_LOCKED_CANCEL_REASON } from "@/lib/cash/locked-copy";
 import { findLockedPaymentIds } from "@/lib/cash/session-attach";
 import { bankRef } from "@/lib/payment-accounts";
 import { listPickerAccounts } from "@/lib/payment-account-service";
+import { isBranchQPayDisabled } from "@/lib/branch-payment-methods";
 import { StatusControls } from "./status-controls";
 import { OrderTabs } from "./order-tabs";
 import { formatDuration } from "@/lib/category-duration";
@@ -225,7 +228,7 @@ export default async function OrderDetailPage({
 
   // QPay тохиргоо + одоо хүлээгдэж байгаа QPay invoice + бүртгэгдсэн
   // төлбөрүүдийн жагсаалт (арга бүрээр — жишээ нь 20,000₮ QPay, 50,000₮ бэлнээр).
-  const [qpayConfig, pendingOrderPayment, orderPayments, pickerAccounts] = await Promise.all([
+  const [qpayConfig, pendingOrderPayment, orderPayments, pickerAccounts, branchQpayDisabled] = await Promise.all([
     prisma.tenantQPaySettings.findUnique({
       where: { tenantId: user.tenantId },
       select: { enabled: true },
@@ -239,10 +242,16 @@ export default async function OrderDetailPage({
       orderBy: { createdAt: "desc" },
       select: PAYMENT_LEDGER_SELECT,
     }),
-    listPickerAccounts(user.tenantId),
+    // Төлбөрийн арга салбараар: зөвхөн захиалгын салбарт идэвхтэй аргууд.
+    listPickerAccounts(user.tenantId, order?.branchId),
+    order ? isBranchQPayDisabled(prisma, user.tenantId, order.branchId) : false,
   ]);
   const qpayReady = Boolean(qpayConfig?.enabled);
   const lockedPaymentIds = await findLockedPaymentIds(prisma, user.tenantId, orderPayments.map((p) => p.id));
+  // Төлбөрийн буцаалт («Төлбөр» таб). Эрхгүй/хүрээнээс гадуур бол хоосон.
+  const refundInfo = order
+    ? await listOrderRefunds({ actor: user, orderId: order.id }).catch(() => ({ refunds: [], refundable: "0" }))
+    : { refunds: [], refundable: "0" };
 
   if (!order) notFound();
   if (!canViewOrder(user, order)) redirect("/dashboard/orders");
@@ -769,7 +778,7 @@ export default async function OrderDetailPage({
                     remaining={remainingAmount}
                     canRecord={canRecordPayments && canSettle}
                     canReverse={canReversePayments && canSettle}
-                    qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID"}
+                    qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID" && !branchQpayDisabled}
                     qpayConfigured={qpayReady}
                     pendingQPay={
                       pendingOrderPayment
@@ -784,6 +793,14 @@ export default async function OrderDetailPage({
                         : null
                     }
                   />
+                      <OrderRefunds
+                        orderId={order.id}
+                        refunds={refundInfo.refunds}
+                        refundable={refundInfo.refundable}
+                        canRefund={canManageRefunds(user) && !order.isInternal}
+                        cashSessionOpen={cashSessionOpen}
+                        banks={pickerAccounts}
+                      />
                     </div>
                   </section>
                         ),
@@ -1078,7 +1095,7 @@ export default async function OrderDetailPage({
                     remaining={remainingAmount}
                     canRecord={canRecordPayments && canSettle}
                     canReverse={canReversePayments && canSettle}
-                    qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID"}
+                    qpayAvailable={canEditPayments && canSettle && paymentStatus !== "PAID" && !branchQpayDisabled}
                     qpayConfigured={qpayReady}
                     pendingQPay={
                       pendingOrderPayment

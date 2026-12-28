@@ -58,7 +58,7 @@ export function serializeCashType(type: CashTypeRow) {
 type Client = PrismaTransactionClient | typeof prisma;
 
 /**
- * Lazily seeds the three system types (always) and the editable defaults
+ * Lazily seeds the system types (always) and the editable defaults
  * (only when the tenant has no types at all, so a deliberate rename/deactivate
  * is never undone). Safe to call concurrently: createMany skips duplicates.
  */

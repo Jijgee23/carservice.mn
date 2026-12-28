@@ -5,6 +5,7 @@ import {
   parseOrderListQuery,
   type OrderListQuery,
 } from "../lib/orders/order-list-query";
+import { normalizePlate } from "../lib/vehicle-plate";
 
 function query(raw = "") {
   const parsed = parseOrderListQuery(new URLSearchParams(raw));
@@ -94,6 +95,9 @@ test("search covers number, customer, phone, plate, make and model", () => {
         { customer: { phone: { contains: "Jane Doe" } } },
         { plateSnapshot: { contains: "Jane Doe", mode: "insensitive" } },
         { vehicle: { plate: { contains: "Jane Doe", mode: "insensitive" } } },
+        // Plate-normalised form of the query (differs from the raw text).
+        { plateSnapshot: { contains: normalizePlate("Jane Doe"), mode: "insensitive" } },
+        { vehicle: { plate: { contains: normalizePlate("Jane Doe"), mode: "insensitive" } } },
         { vehicle: { make: { contains: "Jane Doe", mode: "insensitive" } } },
         { vehicle: { model: { contains: "Jane Doe", mode: "insensitive" } } },
         { vinSnapshot: { contains: "JANEDOE", mode: "insensitive" } },
@@ -199,6 +203,9 @@ test("empty access remains conjunctive with all client filters", () => {
         { customer: { phone: { contains: "secret" } } },
         { plateSnapshot: { contains: "secret", mode: "insensitive" } },
         { vehicle: { plate: { contains: "secret", mode: "insensitive" } } },
+        // Plate-normalised form of the query (differs from the raw text).
+        { plateSnapshot: { contains: normalizePlate("secret"), mode: "insensitive" } },
+        { vehicle: { plate: { contains: normalizePlate("secret"), mode: "insensitive" } } },
         { vehicle: { make: { contains: "secret", mode: "insensitive" } } },
         { vehicle: { model: { contains: "secret", mode: "insensitive" } } },
         { vinSnapshot: { contains: "SECRET", mode: "insensitive" } },

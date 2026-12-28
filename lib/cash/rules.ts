@@ -11,13 +11,15 @@ export type CashDirectionValue = (typeof CASH_DIRECTIONS)[number];
 export const CASH_MANUAL_METHODS = ["CASH", "BANK_TRANSFER", "CARD", "OTHER"] as const;
 export type CashManualMethod = (typeof CASH_MANUAL_METHODS)[number];
 
-export const SYSTEM_TYPE_KEYS = ["ORDER_PAYMENT", "POSTPAID_SETTLEMENT", "INTERNAL_REPAIR"] as const;
+export const SYSTEM_TYPE_KEYS = ["ORDER_PAYMENT", "POSTPAID_SETTLEMENT", "INTERNAL_REPAIR", "ORDER_REFUND"] as const;
 export type SystemTypeKey = (typeof SYSTEM_TYPE_KEYS)[number];
 
 export const SYSTEM_TYPE_DEFS: ReadonlyArray<{ systemKey: SystemTypeKey; direction: CashDirectionValue; name: string }> = [
   { systemKey: "ORDER_PAYMENT", direction: "INCOME", name: "Засварын орлого" },
   { systemKey: "POSTPAID_SETTLEMENT", direction: "INCOME", name: "Дараа тооцоо" },
   { systemKey: "INTERNAL_REPAIR", direction: "EXPENSE", name: "Дотоод засварын зардал" },
+  // Захиалгын төлбөрийн буцаалт (OrderRefund) — lib/orders/order-refund-commands.ts.
+  { systemKey: "ORDER_REFUND", direction: "EXPENSE", name: "Төлбөрийн буцаалт" },
 ];
 
 /** LEGACY keys of the removed B2 compensation: never seeded; existing dev rows keep their systemKey and stay uneditable system entries. */
@@ -76,6 +78,7 @@ export type CashErrorCode =
   | "SETTLEMENT_NOT_FOUND"
   | "SETTLEMENT_PAYMENT_LOCKED"
   | "SETTLEMENT_EMPTY"
+  | "PAYMENT_HAS_REFUNDS"
   | "CASH_SESSION_ALREADY_OPEN"
   | "CASH_SESSION_NOT_OPEN"
   | "CASH_SESSION_NOT_FOUND"

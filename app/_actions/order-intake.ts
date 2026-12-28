@@ -5,6 +5,7 @@ import { canCreate } from "@/lib/auth/roles";
 import { intakeStagingSubdir } from "@/lib/orders/order-intake";
 import { saveUpload } from "@/lib/storage";
 import { assertActiveSubscription } from "@/lib/subscription-server";
+import { unstable_rethrow } from "next/navigation";
 
 export type StageIntakeFileResult = { ok: true; path: string } | { ok: false; message: string };
 
@@ -19,6 +20,7 @@ export async function stageIntakeFileAction(formData: FormData): Promise<StageIn
     try {
       await assertActiveSubscription(user.tenantId);
     } catch (e) {
+      unstable_rethrow(e);
       return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
     }
     const file = formData.get("file");
@@ -26,6 +28,7 @@ export async function stageIntakeFileAction(formData: FormData): Promise<StageIn
     const saved = await saveUpload(file, intakeStagingSubdir(user.tenantId, user.id));
     return { ok: true, path: saved.path };
   } catch (e) {
+    unstable_rethrow(e);
     // saveUpload-ийн validation алдаа (төрөл, хэмжээ) хэрэглэгчид харагдана.
     if (e instanceof Error && /зураг|файл|MB/i.test(e.message)) return { ok: false, message: e.message };
     console.error("[order-intake] stage:", e);

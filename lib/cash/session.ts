@@ -526,13 +526,10 @@ export type CashSessionFilters = {
   status?: string | null;
 };
 
-export async function listSessions(input: { actor: CashActor; scope?: CashScope; filters?: CashSessionFilters; skip?: number; take?: number }) {
-  const { actor } = input;
-  assertCashManage(actor);
-  const tenantId = actor.tenantId;
-  const filters = input.filters ?? {};
-  const scope = effectiveBranchScope(actor, input.scope);
-  const where: Prisma.CashSessionWhereInput = { tenantId };
+/** Shared where of the session list and its period summary (same scope/filter rules). */
+function sessionListWhere(actor: CashActor, scopeIn: CashScope | undefined, filters: CashSessionFilters): Prisma.CashSessionWhereInput {
+  const where: Prisma.CashSessionWhereInput = { tenantId: actor.tenantId };
+  const scope = effectiveBranchScope(actor, scopeIn);
   if (scope != null) where.branchId = scope;
   else if (filters.branchId) where.branchId = filters.branchId;
   if (filters.status) {
@@ -547,6 +544,14 @@ export async function listSessions(input: { actor: CashActor; scope?: CashScope;
     if (filters.to) Object.assign(openedAt, parseBound(filters.to, "to", "to"));
     where.openedAt = openedAt;
   }
+  return where;
+}
+
+export async function listSessions(input: { actor: CashActor; scope?: CashScope; filters?: CashSessionFilters; skip?: number; take?: number }) {
+  const { actor } = input;
+  assertCashManage(actor);
+  const tenantId = actor.tenantId;
+  const where = sessionListWhere(actor, input.scope, input.filters ?? {});
   const [rows, total] = await Promise.all([
     prisma.cashSession.findMany({ where, orderBy: [{ openedAt: "desc" }, { id: "desc" }], skip: input.skip ?? 0, take: input.take ?? 50, select: SESSION_SELECT }),
     prisma.cashSession.count({ where }),
@@ -558,6 +563,83 @@ export async function listSessions(input: { actor: CashActor; scope?: CashScope;
   return { sessions, total };
 }
 
+/**
+ * Period roll-up of the filtered sessions (same filters as listSessions, not paged): counts, all-method income/expense of
+ * their non-voided entries, and the cash-count discrepancies of the closed ones (shortage = sum of negative differences,
+ * reported as a positive amount).
+ */
+export async function getSessionPeriodSummary(input: { actor: CashActor; scope?: CashScope; filters?: CashSessionFilters }) {
+  const { actor } = input;
+  assertCashManage(actor);
+  const tenantId = actor.tenantId;
+  const where = sessionListWhere(actor, input.scope, input.filters ?? {});
+  const closedWhere: Prisma.CashSessionWhereInput = { AND: [where, { closedAt: { not: null } }] };
+  const [total, open, shortage, overage, flows] = await Promise.all([
+    prisma.cashSession.count({ where }),
+    prisma.cashSession.count({ where: { AND: [where, { closedAt: null }] } }),
+    prisma.cashSession.aggregate({ where: { AND: [closedWhere, { difference: { lt: 0 } }] }, _sum: { difference: true }, _count: { _all: true } }),
+    prisma.cashSession.aggregate({ where: { AND: [closedWhere, { difference: { gt: 0 } }] }, _sum: { difference: true }, _count: { _all: true } }),
+    prisma.cashTransaction.groupBy({ by: ["direction"], where: { tenantId, voidedAt: null, session: { is: where } }, _sum: { amount: true } }),
+  ]);
+  const flow = (d: "INCOME" | "EXPENSE") => new Prisma.Decimal((flows.find((g) => g.direction === d)?._sum?.amount ?? 0).toString());
+  const income = flow("INCOME");
+  const expense = flow("EXPENSE");
+  return {
+    sessionCount: total,
+    openCount: open,
+    closedCount: total - open,
+    income: income.toString(),
+    expense: expense.toString(),
+    net: income.minus(expense).toString(),
+    /** Closed sessions whose counted cash differed from expected. */
+    discrepancyCount: (shortage._count?._all ?? 0) + (overage._count?._all ?? 0),
+    shortageCount: shortage._count?._all ?? 0,
+    shortage: new Prisma.Decimal((shortage._sum?.difference ?? 0).toString()).abs().toString(),
+    overageCount: overage._count?._all ?? 0,
+    overage: new Prisma.Decimal((overage._sum?.difference ?? 0).toString()).toString(),
+  };
+}
+
+export type SessionPeriodSummary = Awaited<ReturnType<typeof getSessionPeriodSummary>>;
+
+/**
+ * The most recently closed session of each branch (scope-limited): what the drawer was counted at, by whom and when.
+ * Feeds the «Касс нээх» default (opening cash = last counted cash) and the closed-branch card.
+ */
+export async function getLastClosedSessions(input: { actor: CashActor; scope?: CashScope; branchIds: ReadonlyArray<string> }) {
+  const { actor } = input;
+  assertCashManage(actor);
+  const scope = effectiveBranchScope(actor, input.scope);
+  const branchIds = scope != null ? input.branchIds.filter((b) => b === scope) : [...input.branchIds];
+  if (branchIds.length === 0) return new Map<string, LastClosedSession>();
+  const rows = await prisma.cashSession.findMany({
+    where: { tenantId: actor.tenantId, branchId: { in: branchIds }, closedAt: { not: null } },
+    orderBy: [{ branchId: "asc" }, { closedAt: "desc" }],
+    distinct: ["branchId"],
+    select: { id: true, branchId: true, closedAt: true, countedCash: true, difference: true, closedBy: { select: { id: true, firstName: true, lastName: true } } },
+  });
+  return new Map<string, LastClosedSession>(
+    rows.map((r) => [
+      r.branchId,
+      {
+        id: r.id,
+        closedAt: r.closedAt?.toISOString() ?? null,
+        closedBy: person(r.closedBy),
+        countedCash: r.countedCash?.toString() ?? null,
+        difference: r.difference?.toString() ?? null,
+      },
+    ]),
+  );
+}
+
+export type LastClosedSession = {
+  id: string;
+  closedAt: string | null;
+  closedBy: { id: string; name: string } | null;
+  countedCash: string | null;
+  difference: string | null;
+};
+
 /** Fresh expected cash + per-method breakdown for the close dialog; same permission/tenant/branch checks as getSessionDetail, no entry lists. */
 export async function getSessionCloseFigures(input: { actor: CashActor; scope?: CashScope; sessionId: string }) {
   const { actor } = input;
@@ -567,7 +649,15 @@ export async function getSessionCloseFigures(input: { actor: CashActor; scope?: 
   const row = await prisma.cashSession.findFirst({ where: { id: input.sessionId, tenantId }, select: SESSION_SELECT });
   if (!row || (scope != null && row.branchId !== scope)) throw new CashError("Ээлж олдсонгүй.", 404, "CASH_SESSION_NOT_FOUND");
   const session = await liveSerialize(row, tenantId);
-  return { expectedCash: session.expectedCash ?? session.openingCash, byMethod: session.byMethod };
+  return {
+    expectedCash: session.expectedCash ?? session.openingCash,
+    byMethod: session.byMethod,
+    // Drawer equation for the dialog: openingCash + cashIn − cashOut = expectedCash.
+    openingCash: session.openingCash,
+    cashIn: session.cashIn ?? "0",
+    cashOut: session.cashOut ?? "0",
+    openedAt: session.openedAt,
+  };
 }
 
 const DETAIL_ENTRY_CAP = 500;

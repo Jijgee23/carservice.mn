@@ -5,7 +5,7 @@ import { moduleDisabledMessage } from "@/lib/plan-modules";
 import { assertModuleEnabled, isModuleEnabled } from "@/lib/plan-modules-server";
 import type { ConfirmActionResult } from "@/lib/confirm-action";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { logAudit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { workingBranchScopeId } from "@/lib/auth/roles";
@@ -416,6 +416,7 @@ async function subscriptionFailure(tenantId: string): Promise<string | null> {
     await assertActiveSubscription(tenantId);
     return null;
   } catch (error) {
+    unstable_rethrow(error);
     const known = knownAuthorizationMessage(error);
     if (known) return known;
     logUnexpectedActionError("diagnostic-report-subscription", error);

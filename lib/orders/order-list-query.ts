@@ -7,6 +7,7 @@ import {
 } from "@/lib/orders";
 import { bookingDayBounds } from "@/lib/booking-time";
 import { customerRelationSearchClauses } from "@/lib/customers/customer-search";
+import { normalizedPlateSearchTerm } from "@/lib/list-search-terms";
 
 const MAX_PAGE_SIZE = 100;
 
@@ -201,13 +202,31 @@ export function orderVinSearchClauses(q: string): Prisma.ServiceOrderWhereInput[
   ];
 }
 
+/** Улсын дугаараар хайх нөхцөл: захиалгын snapshot болон машины одоогийн дугаар.
+ * Түүхий текстээр хайхаас гадна, хадгалагдсан дугаар канон (том үсэг,
+ * зай/зураасгүй, латин→кирилл) тул normalizePlate-ээр тааруулсан хэлбэр нь
+ * түүхийгээс ялгаатай бол нэмэлт хоёр clause өгнө. */
+function orderPlateSearchClauses(q: string): Prisma.ServiceOrderWhereInput[] {
+  const clauses: Prisma.ServiceOrderWhereInput[] = [
+    { plateSnapshot: { contains: q, mode: "insensitive" } },
+    { vehicle: { plate: { contains: q, mode: "insensitive" } } },
+  ];
+  const plate = normalizedPlateSearchTerm(q);
+  if (plate) {
+    clauses.push(
+      { plateSnapshot: { contains: plate, mode: "insensitive" } },
+      { vehicle: { plate: { contains: plate, mode: "insensitive" } } },
+    );
+  }
+  return clauses;
+}
+
 function searchWhere(q: string): Prisma.ServiceOrderWhereInput {
   return {
     OR: [
       { number: { contains: q, mode: "insensitive" } },
       ...customerRelationSearchClauses(q, (customer) => ({ customer })),
-      { plateSnapshot: { contains: q, mode: "insensitive" } },
-      { vehicle: { plate: { contains: q, mode: "insensitive" } } },
+      ...orderPlateSearchClauses(q),
       { vehicle: { make: { contains: q, mode: "insensitive" } } },
       { vehicle: { model: { contains: q, mode: "insensitive" } } },
       ...orderVinSearchClauses(q),
@@ -232,12 +251,7 @@ export function buildOrderListWhere(
   const accessPredicates: Prisma.ServiceOrderWhereInput[] = [options.readWhere];
   if (query.q) accessPredicates.push(searchWhere(query.q));
   if (query.plate) {
-    accessPredicates.push({
-      OR: [
-        { plateSnapshot: { contains: query.plate, mode: "insensitive" } },
-        { vehicle: { plate: { contains: query.plate, mode: "insensitive" } } },
-      ],
-    });
+    accessPredicates.push({ OR: orderPlateSearchClauses(query.plate) });
   }
 
   return {

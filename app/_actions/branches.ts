@@ -6,7 +6,10 @@
 
 import type { ConfirmActionResult } from "@/lib/confirm-action";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { knownAuthorizationMessage } from "@/lib/action-errors";
+import { setBranchPaymentMethods } from "@/lib/branch-payment-methods";
+import { PaymentAccountError } from "@/lib/payment-accounts";
 import { requireUser } from "@/lib/auth";
 import { canCreate, canDelete, canEdit } from "@/lib/auth/roles";
 import { assertActiveSubscription } from "@/lib/subscription-server";
@@ -60,6 +63,7 @@ export async function createBranchAction(
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -84,6 +88,7 @@ export async function updateBranchAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -143,4 +148,28 @@ export async function deleteBranchAndReturnAction(formData: FormData): Promise<C
   const result = await deleteBranchAction(formData);
   if (result?.error) return result;
   redirect("/dashboard/branches");
+}
+
+// --- Төлбөрийн арга салбараар (lib/branch-payment-methods.ts; эрх: cash.manage) ---
+
+export type BranchPaymentActionResult = { ok: boolean; message?: string };
+
+/** Replaces the branch's turned-off payment accounts (and QPay switch). Saved per toggle from the «Тохиргоо» tab. */
+export async function updateBranchPaymentMethodsAction(
+  branchId: string,
+  data: { disabledAccountIds: string[]; qpayDisabled?: boolean },
+): Promise<BranchPaymentActionResult> {
+  try {
+    const user = await requireUser();
+    await assertActiveSubscription(user.tenantId);
+    await setBranchPaymentMethods({ actor: user, branchId, data });
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof PaymentAccountError) return { ok: false, message: error.message };
+    const known = knownAuthorizationMessage(error);
+    return { ok: false, message: known ?? "Хадгалахад алдаа гарлаа." };
+  }
+  revalidatePath(`/dashboard/branches/${branchId}`);
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
 }

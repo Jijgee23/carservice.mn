@@ -121,8 +121,68 @@ function createBaseClient(): PrismaClient {
   });
 }
 
+const INTERACTIVE_TX_DEFAULTS = { isolationLevel: "ReadCommitted", maxWait: 10_000, timeout: 15_000 } as const;
+
+/**
+ * `prisma.$transaction(async (tx) => …)`-ийн ЖИНХЭНЭ хэрэгжилт.
+ *
+ * Extension-той client дээрх interactive transaction нь transaction БИШ байсан:
+ * `$allOperations` нь `tx.*` дуудлага бүрийг суурь client дээрх ӨӨР, тусдаа
+ * batch transaction-д ороодог тул callback дундаас throw хийхэд өмнөх бичилтүүд
+ * буцаагддаггүй, `FOR UPDATE` түгжээ дараагийн мөр хүртэл ч барьдаггүй байв
+ * (касс хаах, тооллого, багцын төлбөр зэрэг нь үүнд найдаж бичигдсэн).
+ *
+ * Иймд callback-ийг суурь client-ийн нэг холболт дээр ажиллуулж, RLS-ийн хоёр
+ * тохиргоог эхэнд нь нэг удаа (transaction-local) тавина — `tx` нь extension-гүй
+ * тул дуудлага бүр дахин ороогдохгүй. Callback дотор:
+ *   - бичилт бүрийг `tx`-ээр хий (глобал `prisma`-аар бичвэл өөр холболт дээр
+ *     явж, `tx`-ийн барьсан түгжээг хүлээн гацна);
+ *   - DB алдааг барьж аваад `tx`-ээр үргэлжлүүлж БОЛОХГҮЙ (Postgres transaction
+ *     аль хэдийн aborted болсон байна).
+ */
+async function runTenantTransaction<T>(
+  base: PrismaClient,
+  work: (tx: PrismaTypes.TransactionClient) => Promise<T>,
+  options?: { maxWait?: number; timeout?: number; isolationLevel?: PrismaTypes.TransactionIsolationLevel },
+): Promise<T> {
+  const ctx = getTenantContext();
+  if (!ctx) {
+    throw new Error(
+      "Tenant context тохируулагдаагүй байна ($transaction) — requireUser()/requireApiUser()/setBypassContext() дуудсан эсэхээ шалгана уу.",
+    );
+  }
+  const tenantId = ctx.mode === "tenant" ? ctx.tenantId : "";
+  const bypass = ctx.mode === "bypass" ? "on" : "off";
+  return await base.$transaction(async (tx) => {
+    // Хоёуланг нь ил тавина; pool-ийн холболтын өмнөх төлөвийг өвлөхгүй.
+    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.bypass_rls', ${bypass}, true)`;
+    return work(tx);
+  }, { ...INTERACTIVE_TX_DEFAULTS, ...options });
+}
+
+/**
+ * Extension-той client-ийн `$transaction`-ийн функц (interactive) хэлбэрийг
+ * `runTenantTransaction` руу чиглүүлнэ. Массив (batch) хэлбэр хэвээр — түүний
+ * гишүүн бүр extension-оор тус тусдаа ороогддог тул атом БИШ; атом байх
+ * шаардлагатай бол функц хэлбэрийг ашигла.
+ */
+function createTenantClient(base: PrismaClient): TenantScopedPrismaClient {
+  const extended = withTenantContext(base);
+  const target = extended as unknown as { $transaction: (...args: unknown[]) => unknown };
+  const batch = target.$transaction;
+  target.$transaction = (arg: unknown, options?: unknown) =>
+    typeof arg === "function"
+      ? runTenantTransaction(
+          base,
+          arg as (tx: PrismaTypes.TransactionClient) => Promise<unknown>,
+          options as Parameters<typeof runTenantTransaction>[2],
+        )
+      : batch.call(extended, arg, options);
+  return extended;
+}
+
 const baseClient = globalForPrisma.prisma ? undefined : createBaseClient();
-export const prisma = globalForPrisma.prisma ?? withTenantContext(baseClient!);
+export const prisma = globalForPrisma.prisma ?? createTenantClient(baseClient!);
 
 /** One real connection for reservation lock/read/write, preserving request RLS. */
 export async function withBookingTransaction<T>(

@@ -194,7 +194,7 @@ export async function createCashEntry(input: CreateCashEntryInput): Promise<Seri
     assertTypeUsableForEntry(type, direction);
     let bankId: string | null = null;
     try {
-      bankId = (await resolvePaymentAccount(tx, tenantId, method, input.bank))?.id ?? null;
+      bankId = (await resolvePaymentAccount(tx, tenantId, method, input.bank, branchId))?.id ?? null;
     } catch (error) {
       if (error instanceof PaymentAccountError) throw new CashError(error.message, error.status, error.code, { bank: error.message });
       throw error;

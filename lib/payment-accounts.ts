@@ -41,6 +41,7 @@ export const PAYMENT_ACCOUNT_TYPE_LABEL: Record<PaymentAccountTypeValue, string>
 export type PaymentAccountErrorCode =
   | "PAYMENT_BANK_REQUIRED"
   | "PAYMENT_BANK_NOT_ENABLED"
+  | "PAYMENT_BANK_BRANCH_DISABLED"
   | "PAYMENT_BANK_TYPE_MISMATCH"
   | "PAYMENT_ACCOUNT_DUPLICATE"
   | "PAYMENT_ACCOUNT_INVALID"
@@ -76,6 +77,12 @@ export function normalizeAccountNumber(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const digits = raw.replace(/\D+/g, "");
   return digits.length > 0 ? digits : null;
+}
+
+/** Accounts offered in `branchId` (pickers whose branch is chosen in the dialog). The server re-checks on save. */
+export function accountsForBranch<T extends { disabledBranchIds?: readonly string[] }>(accounts: T[], branchId: string | null | undefined): T[] {
+  if (!branchId) return accounts;
+  return accounts.filter((a) => !a.disabledBranchIds?.includes(branchId));
 }
 
 export function maskAccountNumber(number: string | null | undefined): string {
@@ -115,7 +122,11 @@ type AccountRow = {
 /** Structural so both the real transaction client and test fakes satisfy it. */
 export type PaymentAccountReader = {
   paymentAccount: { findFirst(args: never): Promise<unknown> };
+  /** Required when resolvePaymentAccount is given a branchId (per-branch opt-out, BranchDisabledPaymentAccount). */
+  branchDisabledPaymentAccount?: { findFirst(args: never): Promise<unknown> };
 };
+
+export const PAYMENT_BANK_BRANCH_DISABLED_MESSAGE = "Энэ төлбөрийн арга энэ салбарт идэвхгүй байна.";
 
 const RESOLVE_SELECT = { id: true, type: true, name: true, isTest: true, isActive: true, legacyCode: true } as const;
 
@@ -125,13 +136,16 @@ const RESOLVE_SELECT = { id: true, type: true, name: true, isTest: true, isActiv
  * legacy row of the type the method implies. CASH: the account is optional — empty `raw`, or anything that is not
  * one of this tenant's CASH rows (older clients may send a stale bank code), resolves to null as before.
  * Other methods return null and ignore `raw`.
- * Errors (all 422): REQUIRED, NOT_ENABLED (unknown / other tenant / inactive), TYPE_MISMATCH.
+ * `branchId` (the branch the money is recorded in): a non-CASH account turned off for that branch is rejected.
+ * CASH is never turned off per branch.
+ * Errors (all 422): REQUIRED, NOT_ENABLED (unknown / other tenant / inactive), TYPE_MISMATCH, BRANCH_DISABLED.
  */
 export async function resolvePaymentAccount(
   tx: PaymentAccountReader,
   tenantId: string,
   method: string,
   raw: unknown,
+  branchId?: string | null,
 ): Promise<ResolvedPaymentAccount | null> {
   const wantedType = typeForMethod(method);
   if (!wantedType) return null;
@@ -149,6 +163,14 @@ export async function resolvePaymentAccount(
   if (!row || !row.isActive) throw new PaymentAccountError("Энэ банк / данс идэвхгүй байна.", "PAYMENT_BANK_NOT_ENABLED");
   if (row.type !== wantedType) {
     throw new PaymentAccountError("Төлбөрийн аргад тохирохгүй банк / данс байна.", "PAYMENT_BANK_TYPE_MISMATCH");
+  }
+  if (branchId && row.type !== "CASH") {
+    if (!tx.branchDisabledPaymentAccount) throw new Error("resolvePaymentAccount: branchDisabledPaymentAccount reader missing");
+    const off = await (tx.branchDisabledPaymentAccount as unknown as { findFirst(args: unknown): Promise<unknown> }).findFirst({
+      where: { tenantId, branchId, paymentAccountId: row.id },
+      select: { branchId: true },
+    });
+    if (off) throw new PaymentAccountError(PAYMENT_BANK_BRANCH_DISABLED_MESSAGE, "PAYMENT_BANK_BRANCH_DISABLED");
   }
   return { id: row.id, type: row.type as PaymentAccountTypeValue, name: row.name, isTest: row.isTest, legacyCode: row.legacyCode };
 }

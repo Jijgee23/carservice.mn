@@ -39,13 +39,16 @@ export async function GET(
       },
       branch: { select: { id: true, name: true } },
       filledBy: { select: { id: true, firstName: true, lastName: true } },
-      order: { select: { id: true, number: true, assignedToId: true, branchId: true } },
+      order: { select: { id: true, number: true, assignedToId: true, branchId: true, items: { select: { assignedToId: true } } } }, // items: "item" горимын мөрийн засварчин (canViewOrder)
     },
   });
   if (!report) return jsonError(404, "Тайлан олдсонгүй.");
   if (report.order && !canViewOrder(auth.user, report.order)) return jsonError(404, "Тайлан олдсонгүй.");
 
-  return jsonOk({ report });
+  // order.items зөвхөн эрх шалгахад — хариуны хэлбэр өөрчлөгдөхгүй.
+  const { order, ...rest } = report;
+  const orderOut = order ? { id: order.id, number: order.number, assignedToId: order.assignedToId, branchId: order.branchId } : null;
+  return jsonOk({ report: { ...rest, order: orderOut } });
 }
 
 export async function DELETE(

@@ -16,7 +16,7 @@ import { BANK_REF_SELECT, PaymentAccountError, bankRef, resolvePaymentAccount } 
 import { hasPermission } from "@/lib/auth/roles";
 import { bookingDateKey } from "@/lib/booking-time";
 import { ORDER_PAYMENT_METHOD_LABEL, POSTPAID_SETTLEMENT_FORBIDDEN_MESSAGE, formatTugrik } from "@/lib/orders";
-import { recomputeOrderPaymentTotals } from "@/lib/orders/order-payment-totals";
+import { liveRefundTotal, paidLedger, recomputeOrderPaymentTotals } from "@/lib/orders/order-payment-totals";
 import {
   defaultQPayCancelDeps,
   QPAY_CANCEL_FAILED_MESSAGE,
@@ -546,7 +546,7 @@ export async function runCreateSettlement(txIn: unknown, input: ParsedCreate): P
 
   let bankId: string | null = null;
   try {
-    bankId = (await resolvePaymentAccount(tx, tenantId, input.method, input.bankInput))?.id ?? null;
+    bankId = (await resolvePaymentAccount(tx, tenantId, input.method, input.bankInput, input.branchId))?.id ?? null;
   } catch (error) {
     if (error instanceof PaymentAccountError) throw new CashError(error.message, error.status, error.code, { bank: error.message });
     throw error;
@@ -659,7 +659,7 @@ export async function runVoidSettlement(txIn: unknown, input: { tenantId: string
       branchId: true,
       amount: true,
       voidedAt: true,
-      payments: { where: { status: "PAID" }, select: { id: true, orderId: true } },
+      payments: { where: { status: "PAID" }, select: { id: true, orderId: true, amount: true } },
       transactions: { select: { id: true, voidedAt: true } },
     },
   });
@@ -667,6 +667,22 @@ export async function runVoidSettlement(txIn: unknown, input: { tenantId: string
   if (settlement.voidedAt) throw new CashError("Тооцоо аль хэдийн цуцлагдсан.", 422, "SETTLEMENT_ALREADY_VOIDED");
   const orderIds = [...new Set(settlement.payments.map((p) => p.orderId))];
   await lockOrdersInOrder(tx, tenantId, orderIds);
+  // A live refund must stay covered by PAID money after the void (same guard as a single-payment reverse): 422 PAYMENT_HAS_REFUNDS.
+  for (const orderId of orderIds) {
+    const reversing = settlement.payments.filter((p) => p.orderId === orderId).reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0));
+    const refunded = await liveRefundTotal(tx, tenantId, orderId);
+    if (refunded.lte(0)) continue;
+    const { paid } = await paidLedger(tx, tenantId, orderId);
+    if (paid.minus(reversing).lt(refunded)) {
+      throw new CashError(
+        `Тооцоонд орсон захиалгад ${formatTugrik(refunded.toString())} буцаалт бүртгэлтэй тул тооцоог цуцлах боломжгүй. Эхлээд буцаалтыг хүчингүй болгоно уу.`,
+        422,
+        "PAYMENT_HAS_REFUNDS",
+        undefined,
+        { orderId },
+      );
+    }
+  }
   // Serialise with «Касс хаах» (order locks first, then the shared branch lock) and require an open register (409 CASH_SESSION_CLOSED).
   await assertCashSessionOpen(tx, tenantId, settlement.branchId);
   // A closed session's lump entry (any method) is immutable: 409 CASH_SESSION_ENTRY_LOCKED.

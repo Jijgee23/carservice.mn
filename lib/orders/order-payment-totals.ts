@@ -17,6 +17,15 @@ export async function paidLedger(tx: PrismaTransactionClient, tenantId: string, 
   return { paid, paidAt };
 }
 
+/**
+ * Sum of the order's live (not voided) refunds (OrderRefund). Refunds never change paidAmount / paymentStatus;
+ * they are capped by the PAID ledger: live refunds <= paid (create checks it, payment reverse keeps it).
+ */
+export async function liveRefundTotal(tx: PrismaTransactionClient, tenantId: string, orderId: string): Promise<Prisma.Decimal> {
+  const agg = await tx.orderRefund.aggregate({ where: { tenantId, orderId, voidedAt: null }, _sum: { amount: true } });
+  return agg._sum.amount ?? new Prisma.Decimal(0);
+}
+
 export async function recomputeOrderPaymentTotals(
   tx: PrismaTransactionClient,
   tenantId: string,

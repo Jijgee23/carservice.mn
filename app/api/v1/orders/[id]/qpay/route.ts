@@ -8,6 +8,7 @@ import {
   OrderPaymentCommandError,
 } from "@/lib/orders/order-payment-commands";
 import { prisma } from "@/lib/prisma";
+import { isQPayEnabledForBranch } from "@/lib/branch-payment-methods";
 import { TenantQPayService } from "@/lib/qpay-tenant";
 
 function commandError(error: unknown) {
@@ -35,14 +36,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   const scopeResult = await resolveWorkingBranch(req, auth.user);
   if (scopeResult.response) return scopeResult.response;
-  const order = await prisma.serviceOrder.findFirst({ where: { id, tenantId: auth.user.tenantId, ...(scopeResult.branchId ? { branchId: scopeResult.branchId } : {}) }, select: { id: true, assignedToId: true } });
+  const order = await prisma.serviceOrder.findFirst({ where: { id, tenantId: auth.user.tenantId, ...(scopeResult.branchId ? { branchId: scopeResult.branchId } : {}) }, select: { id: true, assignedToId: true, branchId: true, items: { select: { assignedToId: true } } } }); // items: мөрийн засварчин (canViewOrder)
   if (!order) return jsonError(404, "Засварын хуудас олдсонгүй.");
   if (!canViewOrder(auth.user, order)) return jsonError(403, "Танд энэ засварын хуудсыг харах эрх байхгүй.");
-  const [qpayConfig, pending] = await Promise.all([
-    prisma.tenantQPaySettings.findUnique({ where: { tenantId: auth.user.tenantId }, select: { enabled: true } }),
+  const [qpayEnabled, pending] = await Promise.all([
+    // Tenant QPay enabled and not turned off for the order's branch (Branch.qpayDisabled).
+    isQPayEnabledForBranch(auth.user.tenantId, order.branchId),
     prisma.orderPayment.findFirst({ where: { tenantId: auth.user.tenantId, orderId: id, status: "PENDING", method: "QPAY" }, orderBy: { createdAt: "desc" }, select: { id: true, amount: true, qrImage: true, qrText: true, qpayUrls: true, qpayInvoiceId: true } }),
   ]);
-  return jsonOk({ qpayEnabled: Boolean(qpayConfig?.enabled), pending: pending ? { id: pending.id, amount: pending.amount.toString(), qrImage: pending.qrImage, qrText: pending.qrText, urls: await resolveUrls(auth.user.tenantId, id, pending) } : null });
+  return jsonOk({ qpayEnabled, pending: pending ? { id: pending.id, amount: pending.amount.toString(), qrImage: pending.qrImage, qrText: pending.qrText, urls: await resolveUrls(auth.user.tenantId, id, pending) } : null });
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {

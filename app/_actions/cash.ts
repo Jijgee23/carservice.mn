@@ -230,7 +230,7 @@ export async function searchCashCustomersAction(q: string): Promise<CustomerSear
 }
 
 export type CloseFiguresResult =
-  | { ok: true; expectedCash: string; byMethod: SerializedCashSession["byMethod"] }
+  | { ok: true; expectedCash: string; byMethod: SerializedCashSession["byMethod"]; openingCash: string; cashIn: string; cashOut: string; openedAt: string }
   | { ok: false; message: string };
 
 /** Fresh expected figures for the close-session dialog (cash.manage); the page props can be stale by the time it opens. */

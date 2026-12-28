@@ -10,14 +10,16 @@ import {
 } from "@/lib/orders";
 import { internalNoPaymentViolation } from "@/lib/orders/order-internal";
 import { withOrderTransaction } from "@/lib/order-time-booking";
-import { paidLedger, recomputeOrderPaymentTotals } from "@/lib/orders/order-payment-totals";
+import { liveRefundTotal, paidLedger, recomputeOrderPaymentTotals } from "@/lib/orders/order-payment-totals";
 
 export { recomputeOrderPaymentTotals };
 import { prisma, type PrismaTransactionClient } from "@/lib/prisma";
 import { TenantQPayService } from "@/lib/qpay-tenant";
+import { getAppBaseUrl } from "@/lib/subscription-server";
 import { QPAY_IN_TX_FETCH_TIMEOUT_MS, withQPayTimeout } from "@/lib/qpay-core";
 import { createNotification } from "@/lib/notifications";
 import { BANK_REF_SELECT, bankRef, PaymentAccountError, resolvePaymentAccount } from "@/lib/payment-accounts";
+import { isBranchQPayDisabled, QPAY_BRANCH_DISABLED_MESSAGE } from "@/lib/branch-payment-methods";
 import { assertCashSessionOpen, assertEntryNotInClosedSession, CASH_SESSION_CLOSED_CODE, CASH_SESSION_CLOSED_MESSAGE, CASH_SESSION_ENTRY_LOCKED_CODE, CASH_SESSION_ENTRY_LOCKED_MESSAGE, findLockedPaymentIds } from "@/lib/cash/session-attach";
 import { postPaymentIncome, voidPaymentIncome } from "@/lib/cash/sync";
 import { creditQPayPaymentInTx, qpayCreditBlockMessage } from "@/lib/orders/qpay-credit";
@@ -127,12 +129,19 @@ export function assertOrderOpenForPayment(order: Pick<LockedPaymentOrder, "statu
 }
 
 /** resolvePaymentAccount with PaymentAccountError mapped to the command error (shared by the pre-step validate and the tx). */
-async function resolveAccountOrThrow(tx: PrismaTransactionClient, tenantId: string, method: AnyOrderPaymentMethod, bank: string | null | undefined) {
+async function resolveAccountOrThrow(tx: PrismaTransactionClient, tenantId: string, method: AnyOrderPaymentMethod, bank: string | null | undefined, branchId: string) {
   try {
-    return await resolvePaymentAccount(tx, tenantId, method, bank);
+    return await resolvePaymentAccount(tx, tenantId, method, bank, branchId);
   } catch (error) {
     if (error instanceof PaymentAccountError) throw new OrderPaymentCommandError(error.message, error.status, error.code, { bank: error.message });
     throw error;
+  }
+}
+
+/** New QPay invoices are not created in a branch that turned QPay off (Branch.qpayDisabled): 422 QPAY_BRANCH_DISABLED. */
+async function assertBranchQPayAllowed(tx: PrismaTransactionClient, tenantId: string, branchId: string) {
+  if (await isBranchQPayDisabled(tx, tenantId, branchId)) {
+    throw new OrderPaymentCommandError(QPAY_BRANCH_DISABLED_MESSAGE, 422, "QPAY_BRANCH_DISABLED");
   }
 }
 
@@ -312,6 +321,23 @@ export function serializeLedgerPayment(payment: LedgerPaymentRow, locked = false
  * through its settlement — one lump ledger entry stands behind all
  * of the settlement's payments, so touching one in isolation would desync it.
  */
+/**
+ * Payment reverse guard: after reversing `reversing` of the PAID total, the order's live refunds (OrderRefund) must
+ * still be covered (refunds <= PAID). 422 PAYMENT_HAS_REFUNDS. Run in the provider pre-step and in the locked tx.
+ */
+export async function assertReverseKeepsRefundsCovered(tx: PrismaTransactionClient, tenantId: string, orderId: string, reversing: Prisma.Decimal) {
+  const refunded = await liveRefundTotal(tx, tenantId, orderId);
+  if (refunded.lte(0)) return;
+  const { paid } = await paidLedger(tx, tenantId, orderId);
+  if (paid.minus(reversing).lt(refunded)) {
+    throw new OrderPaymentCommandError(
+      `Энэ захиалгад ${formatTugrik(refunded.toString())} буцаалт бүртгэлтэй тул төлбөрийг цуцлах боломжгүй. Эхлээд буцаалтыг хүчингүй болгоно уу.`,
+      422,
+      "PAYMENT_HAS_REFUNDS",
+    );
+  }
+}
+
 export function assertNotSettlementPayment(payments: ReadonlyArray<{ settlementId?: string | null }>) {
   if (payments.some((p) => p.settlementId != null)) {
     throw new OrderPaymentCommandError("Нэгдсэн тооцооны төлбөрийг тооцоогоор нь цуцална уу.", 422, "SETTLEMENT_PAYMENT_LOCKED");
@@ -379,7 +405,7 @@ export async function createOrderPaymentCommand(input: {
         throw new OrderPaymentCommandError(`Дүн үлдэгдэл (${formatTugrik(remaining.toString())})-ээс их байж болохгүй.`, 422, "PAYMENT_OVERPAYMENT", { amount: "Үлдэгдлээс их байна." });
       }
       // The account is validated BEFORE the provider cancel too, so a rejected account never kills a live QR.
-      await resolveAccountOrThrow(tx, input.actor.tenantId, input.method, input.bank);
+      await resolveAccountOrThrow(tx, input.actor.tenantId, input.method, input.bank, order.branchId);
     },
   });
   assertSweepAllowsLocalCancel(providerSweep);
@@ -399,7 +425,7 @@ export async function createOrderPaymentCommand(input: {
     }
     const amount = tender.applied;
     const paidAt = new Date();
-    const account = await resolveAccountOrThrow(tx, input.actor.tenantId, input.method, input.bank);
+    const account = await resolveAccountOrThrow(tx, input.actor.tenantId, input.method, input.bank, order.branchId);
     const bankId = account?.id ?? null;
     const payment = await tx.orderPayment.create({
       data: { tenantId: input.actor.tenantId, orderId: order.id, amount, method: input.method, status: "PAID", paidAt, bankId },
@@ -449,10 +475,11 @@ export async function reverseOrderPaymentCommand(input: {
       await assertOrderRegisterOpen(tx, input.actor.tenantId, order.branchId); // before any provider-side QPay cancel
       const payment = await tx.orderPayment.findFirst({
         where: { id: input.paymentId, tenantId: input.actor.tenantId, orderId: resolvedOrderId, status: "PAID" },
-        select: { settlementId: true },
+        select: { settlementId: true, amount: true },
       });
       if (!payment) throw new OrderPaymentCommandError("Төлбөр олдсонгүй эсвэл аль хэдийн цуцлагдсан байна.", 404, "PAYMENT_NOT_FOUND");
       assertNotSettlementPayment([payment]);
+      await assertReverseKeepsRefundsCovered(tx, input.actor.tenantId, resolvedOrderId, payment.amount); // before any provider-side QPay cancel
       await assertPaymentsNotInClosedSession(tx, input.actor.tenantId, [input.paymentId]); // before any provider-side QPay cancel
     },
   });
@@ -470,6 +497,7 @@ export async function reverseOrderPaymentCommand(input: {
     });
     if (!payment) throw new OrderPaymentCommandError("Төлбөр олдсонгүй эсвэл аль хэдийн цуцлагдсан байна.", 404, "PAYMENT_NOT_FOUND");
     assertNotSettlementPayment([payment]);
+    await assertReverseKeepsRefundsCovered(tx, input.actor.tenantId, order.id, payment.amount);
     await assertPaymentsNotInClosedSession(tx, input.actor.tenantId, [payment.id]);
     await tx.orderPayment.update({ where: { id: payment.id }, data: { status: "CANCELLED" } });
     await voidPaymentIncome(tx, { tenantId: input.actor.tenantId, actorId: input.actor.id, paymentIds: [payment.id] });
@@ -507,6 +535,10 @@ export async function reverseAllOrderPaymentsCommand(input: {
       // One locked payment rejects the whole call (nothing is reversed, no provider-side cancel).
       const paidIds = await tx.orderPayment.findMany({ where: { tenantId: input.actor.tenantId, orderId: order.id, status: "PAID" }, select: { id: true, settlementId: true } });
       assertNotSettlementPayment(paidIds); // before any provider-side QPay cancel
+      // Reversing every PAID row leaves 0 paid: any live refund blocks it (before any provider-side QPay cancel).
+      if ((await liveRefundTotal(tx, input.actor.tenantId, order.id)).gt(0)) {
+        throw new OrderPaymentCommandError("Энэ захиалгад буцаалт бүртгэлтэй тул бүх төлбөрийг цуцлах боломжгүй. Эхлээд буцаалтыг хүчингүй болгоно уу.", 422, "PAYMENT_HAS_REFUNDS");
+      }
       await assertPaymentsNotInClosedSession(tx, input.actor.tenantId, paidIds.map((p) => p.id));
     },
   });
@@ -518,6 +550,7 @@ export async function reverseAllOrderPaymentsCommand(input: {
     await assertOrderRegisterOpen(tx, input.actor.tenantId, order.branchId);
     const paid = await tx.orderPayment.findMany({ where: { tenantId: input.actor.tenantId, orderId: order.id, status: "PAID" }, select: { id: true, amount: true, settlementId: true } });
     assertNotSettlementPayment(paid);
+    await assertReverseKeepsRefundsCovered(tx, input.actor.tenantId, order.id, paid.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0)));
     await assertPaymentsNotInClosedSession(tx, input.actor.tenantId, paid.map((p) => p.id));
     if (paid.length > 0) {
       await tx.orderPayment.updateMany({ where: { tenantId: input.actor.tenantId, orderId: order.id, status: "PAID" }, data: { status: "CANCELLED" } });
@@ -533,7 +566,8 @@ export async function reverseAllOrderPaymentsCommand(input: {
 export async function listOrderPaymentsCommand(input: { actor: OrderPaymentCommandActor; orderId: string; scope?: OrderCommandScope }) {
   const order = await prisma.serviceOrder.findFirst({
     where: { id: input.orderId, tenantId: input.actor.tenantId },
-    select: { id: true, branchId: true, assignedToId: true },
+    // items: "item" горимд мөрийн засварчин ч "өөрийн" захиалгаа харна (canViewOrder).
+    select: { id: true, branchId: true, assignedToId: true, items: { select: { assignedToId: true } } },
   });
   if (!order) throw new OrderPaymentCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
   if (!isOrderBranchInScope(input.actor, order.branchId, input.scope) || !canViewOrder(input.actor, order)) {
@@ -557,6 +591,7 @@ export async function createOrderQPayInvoiceCommand(input: { actor: OrderPayment
       await assertOrderRegisterOpen(tx, input.actor.tenantId, order.branchId); // before any provider-side QPay cancel
       const ledger = await paidLedger(tx, input.actor.tenantId, order.id);
       const remaining = (order.totalAmount ?? new Prisma.Decimal(0)).minus(ledger.paid);
+      await assertBranchQPayAllowed(tx, input.actor.tenantId, order.branchId); // before any provider-side QPay cancel
       if (remaining.lte(0)) throw new OrderPaymentCommandError("Үлдэгдэл байхгүй.", 422, "PAYMENT_ALREADY_PAID");
       wantedAmount = resolveQPayInvoiceAmount(input.amount, remaining);
     },
@@ -573,6 +608,7 @@ export async function createOrderQPayInvoiceCommand(input: { actor: OrderPayment
     const ledger = await paidLedger(tx, input.actor.tenantId, order.id);
     const total = order.totalAmount ?? new Prisma.Decimal(0);
     const remaining = total.minus(ledger.paid);
+    await assertBranchQPayAllowed(tx, input.actor.tenantId, order.branchId);
     if (remaining.lte(0)) throw new OrderPaymentCommandError("Үлдэгдэл байхгүй.", 422, "PAYMENT_ALREADY_PAID");
     const invoiceAmount = resolveQPayInvoiceAmount(input.amount, remaining);
     const pending = await tx.orderPayment.findFirst({ where: { tenantId: input.actor.tenantId, orderId: order.id, method: "QPAY", status: "PENDING" }, orderBy: { createdAt: "desc" }, select: { id: true, amount: true, qpayInvoiceId: true, qrImage: true, qrText: true, qpayUrls: true } });
@@ -596,7 +632,7 @@ export async function createOrderQPayInvoiceCommand(input: { actor: OrderPayment
     // local row guards (the exact overpayment race this lock closes). The tx timeout is 15s, so every
     // QPay call in here runs with a 4s per-call limit (QPAY_IN_TX_FETCH_TIMEOUT_MS; token + invoice + urls
     // <= 12s). A timed-out create returns QPAY_ERROR and rolls the local pending row back.
-    const invoice = await withQPayTimeout(QPAY_IN_TX_FETCH_TIMEOUT_MS, () => TenantQPayService.createInvoice({ tenantId: input.actor.tenantId, senderInvoiceNo: payment.id, invoiceReceiverCode: order.customer.fullName || order.customer.phone, invoiceDescription: `Засварын хуудас #${order.number}`, amount: decimalToQPayAmount(invoiceAmount) }));
+    const invoice = await withQPayTimeout(QPAY_IN_TX_FETCH_TIMEOUT_MS, () => TenantQPayService.createInvoice({ tenantId: input.actor.tenantId, senderInvoiceNo: payment.id, invoiceReceiverCode: order.customer.fullName || order.customer.phone, invoiceDescription: `Засварын хуудас #${order.number}`, amount: decimalToQPayAmount(invoiceAmount), callbackUrl: `${getAppBaseUrl()}/api/v1/orders/qpay/callback?payment_id=${payment.id}` }));
     if ("error" in invoice) {
       console.warn("[orders/qpay] invoice creation failed");
       // QPay can only cancel by invoice_id (no lookup by sender_invoice_no), so a create that timed out after QPay

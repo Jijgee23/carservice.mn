@@ -23,6 +23,8 @@ import { setTenantContext } from "@/lib/tenant-context";
 import { loadServiceKeyChoices } from "@/lib/tenant-service-keys";
 import { NewOrderButton, QuickSearch } from "./_components/quick-actions";
 import { StaffNotificationBell } from "@/app/_components/staff-notification-bell";
+import { ThemeToggle } from "@/app/_components/theme-toggle";
+import { signOutAction } from "@/app/_actions/auth";
 import { ServiceKeysGate } from "./_components/service-keys-gate";
 import { ShopNameGate } from "./_components/shop-name-gate";
 
@@ -117,9 +119,6 @@ export default async function DashboardLayout({
         className={`${plexSans.variable} ${plexMono.variable} landing-ops min-h-screen bg-[var(--oc-carbon)] flex`}
       >
         <AdminSidebar
-          userName={userName}
-          userEmail={user.email ?? user.phone}
-          initials={initials.toUpperCase()}
           tenantName={user.tenant.name}
           tenantLogoUrl={user.tenant.logoUrl}
           isOwner={user.isOwner}
@@ -130,8 +129,6 @@ export default async function DashboardLayout({
         />
         <div className="app-content-offset flex-1 min-w-0 min-h-screen flex flex-col relative isolate">
           <MobileTopbar
-            userName={userName}
-            userEmail={user.email ?? user.phone}
             tenantName={user.tenant.name}
             tenantLogoUrl={user.tenant.logoUrl}
             initials={initials.toUpperCase()}
@@ -160,9 +157,10 @@ export default async function DashboardLayout({
               ) : null}
               <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
                 {canSeeOrders && canCreate(user, "orders") ? <NewOrderButton /> : null}
-                {/* Хонх + аватар: desktop (sidebar-тай) үед л; утсан дээр MobileTopbar-т байгаа. */}
+                {/* Хонх, горим, аватар, гарах: desktop (sidebar-тай) үед л; утсан дээр MobileTopbar/drawer-т байгаа. */}
                 <div className="hidden items-center gap-2 lg:flex">
                   <StaffNotificationBell initialUnread={unreadNotifications} variant="boxed" />
+                  <ThemeToggle variant="boxed" />
                   <Link
                     href="/dashboard/profile"
                     title={userName}
@@ -171,6 +169,20 @@ export default async function DashboardLayout({
                   >
                     {initials.toUpperCase()}
                   </Link>
+                  <form action={signOutAction}>
+                    <button
+                      type="submit"
+                      aria-label="Гарах"
+                      title="Гарах"
+                      className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--oc-line2)] bg-[var(--oc-panel)] text-[var(--oc-muted)] transition-colors hover:bg-[var(--oc-panel2)] hover:text-[var(--oc-ink)]"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                      </svg>
+                    </button>
+                  </form>
                 </div>
               </div>
             </div>

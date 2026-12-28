@@ -358,6 +358,7 @@ export async function createOrderAction(
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -520,6 +521,7 @@ export async function lookupPlateForOrderAction(
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (typeof plate !== "string" || !plate.trim()) return { ok: false, message: "Улсын дугаар шаардлагатай." };
@@ -559,6 +561,7 @@ export async function registerPlateVehicleAction(input: {
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (!canCreate(user, "vehicles")) {
@@ -601,6 +604,7 @@ export async function registerVehicleFromPlateAction(input: {
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (!canCreate(user, "vehicles")) {
@@ -658,6 +662,7 @@ export async function registerCustomerFromSearchAction(input: {
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (!isRecord(input) || !isOptString(input.phone) || !isOptString(input.fullName)) {
@@ -703,6 +708,7 @@ export async function linkPlateCustomerAction(input: {
   try {
     user = await authorize("create");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (
@@ -748,6 +754,7 @@ export async function updateOrderAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -1010,6 +1017,7 @@ export async function changeOrderStatusAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const id = s(formData, "id");
@@ -1052,6 +1060,7 @@ export async function bulkChangeOrderStatusAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const next = s(formData, "status") as OrderStatus;
@@ -1127,6 +1136,7 @@ export async function bulkAssignOrderAction(
   try {
     user = await authorizeAssign();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const ids = [...new Set(parseIdsJson(s(formData, "orderIdsJson")))];
@@ -1204,6 +1214,7 @@ export async function reviseExpectedFinishAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return orderActionErrorResult(e);
   }
   const id = s(formData, "id");
@@ -1261,6 +1272,7 @@ export async function rescheduleOrderAction(
   try {
     user = await authorize("edit");
   } catch (e) {
+    unstable_rethrow(e);
     return orderActionErrorResult(e);
   }
   const id = s(formData, "id");
@@ -1341,7 +1353,7 @@ async function resolveOrderIdForItem(user: Awaited<ReturnType<typeof requireUser
 
 export async function addOrderItemAction(orderId: string, _prev: OrderActionState, formData: FormData): Promise<OrderActionState> {
   let user;
-  try { user = await authorize("edit"); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Алдаа" }; }
+  try { user = await authorize("edit"); } catch (e) { unstable_rethrow(e); return { ok: false, message: e instanceof Error ? e.message : "Алдаа" }; }
   let serviceId = s(formData, "serviceId") || null;
   let catalogItemId = s(formData, "catalogItemId") || null;
   // Хуучин client (угтварыг салгадаггүй) сангийн мөрийг serviceId-гаар илгээж болно.
@@ -1438,6 +1450,7 @@ export async function completeAllOrderItemsAction(orderId: string): Promise<Comp
   try {
     user = await authorizeItemStatus();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (typeof orderId !== "string" || !orderId) return { ok: false, message: "Буруу хүсэлт." };

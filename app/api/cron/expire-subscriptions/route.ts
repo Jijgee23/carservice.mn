@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyCronSecret } from "@/lib/cron-auth";
 import { prisma } from "@/lib/prisma";
+import { confirmSubscriptionPayment } from "@/lib/subscription-payments";
 import { setBypassContext } from "@/lib/tenant-context";
 
 /**
@@ -11,7 +12,9 @@ import { setBypassContext } from "@/lib/tenant-context";
  * FREE болгоно (FREE үргэлж үнэгүй — түгжихгүй, лимит нь л буурна).
  *
  * Мөн PENDING SubscriptionPayment-ийг 30 минутаас илүү уртассан үед CANCELLED
- * болгоно — QPay invoice бүр төгсөж байгааг тэмдэглэхэд хэрэгтэй.
+ * болгоно — QPay invoice бүр төгсөж байгааг тэмдэглэхэд хэрэгтэй. Цуцлахаас ӨМНӨ
+ * QPay-ээс төлөвийг шалгана: callback алдагдсан (жишээ нь restart-ийн үеэр) бөгөөд
+ * харилцагч хуудсаа хаасан бол төлсөн мөнгө нь энд л баригдаж багц идэвхжинэ.
  *
  * Cron шууд гадуурх (Vercel cron, QStash, cron-job.org) дуудна. Bearer secret
  * шалгаж нэвтрэхгүй бол 401.
@@ -37,6 +40,34 @@ async function run(req: Request) {
 
   const now = new Date();
 
+  // Хуучирсан PENDING төлбөрүүд: QPay төлөгдсөн гэвэл идэвхжүүлнэ, төлөгдөөгүй гэвэл цуцална.
+  // Шалгалт өөрөө унасан (QPay хүрэхгүй) бол PENDING хэвээр үлдээж дараагийн ажиллагаанд дахин
+  // шалгана; 24 цагаас хэтэрсэн бол ямар ч тохиолдолд цуцална (мөнхийн PENDING үлдээхгүй).
+  // Доорх EXPIRED/FREE алхмаас ӨМНӨ — шинээр идэвхжсэн багцыг тэд харна.
+  const stalePayments = await prisma.subscriptionPayment.findMany({
+    where: { status: "PENDING", createdAt: { lte: new Date(now.getTime() - 30 * 60 * 1000) } },
+    orderBy: { createdAt: "asc" },
+    take: 100,
+    select: { id: true, qpayInvoiceId: true, createdAt: true },
+  });
+  const giveUpBefore = now.getTime() - 24 * 60 * 60 * 1000;
+  const cancelPaymentIds: string[] = [];
+  let reconciledPayments = 0;
+  for (const p of stalePayments) {
+    if (!p.qpayInvoiceId) {
+      cancelPaymentIds.push(p.id);
+      continue;
+    }
+    let result: { ok: boolean; paid: boolean };
+    try {
+      result = await confirmSubscriptionPayment(p.id);
+    } catch {
+      result = { ok: false, paid: false };
+    }
+    if (result.paid) reconciledPayments++;
+    else if (result.ok || p.createdAt.getTime() <= giveUpBefore) cancelPaymentIds.push(p.id);
+  }
+
   // EXPIRED болох гэж буй subscription-уудын тенантууд — доор FREE рүү буулгана.
   const expiringTenantIds = (
     await prisma.subscription.findMany({
@@ -54,13 +85,12 @@ async function run(req: Request) {
       },
       data: { status: "EXPIRED" },
     }),
-    prisma.subscriptionPayment.updateMany({
-      where: {
-        status: "PENDING",
-        createdAt: { lte: new Date(now.getTime() - 30 * 60 * 1000) },
-      },
-      data: { status: "CANCELLED" },
-    }),
+    cancelPaymentIds.length === 0
+      ? Promise.resolve({ count: 0 })
+      : prisma.subscriptionPayment.updateMany({
+          where: { id: { in: cancelPaymentIds }, status: "PENDING" },
+          data: { status: "CANCELLED" },
+        }),
   ]);
 
   // Төлбөртэй багц дууссан ба өөр идэвхтэй төлбөртэй багцгүй тенантыг FREE
@@ -91,6 +121,7 @@ async function run(req: Request) {
     expiredSubscriptions: expiredSubs.count,
     downgradedToFree: downgraded.count,
     cancelledPendingPayments: expiredPayments.count,
+    reconciledPaidPayments: reconciledPayments,
     ranAt: now.toISOString(),
   });
 }

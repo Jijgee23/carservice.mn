@@ -13,6 +13,7 @@ import { checkEmployeeImportTaken, runEmployeeImport } from "@/lib/employees/imp
 import { ImportParseError, parseEmployeeWorkbook } from "@/lib/employees/import-server";
 import type { EmployeeActor } from "@/lib/employees/types";
 import { assertActiveSubscription } from "@/lib/subscription-server";
+import { unstable_rethrow } from "next/navigation";
 
 // «Excel-ээс ажилтан оруулах» (/dashboard/employees/import). Гурван алхам:
 // parse (файл → гарчиг + мөр), check (тенант дотор давхцал), import (үүсгэх).
@@ -36,6 +37,7 @@ export async function parseEmployeeImportAction(formData: FormData): Promise<Par
   try {
     await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -68,6 +70,7 @@ export async function checkEmployeeImportDuplicatesAction(
   try {
     user = await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const rows = parseImportRowsPayload(entries);
@@ -80,6 +83,7 @@ export async function importEmployeesAction(payload: unknown): Promise<ImportEmp
   try {
     user = await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const rows = parseImportRowsPayload(payload);

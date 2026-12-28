@@ -29,6 +29,28 @@ else
   echo "==> npm install/prisma generate шаардлагагүй (dependency/schema өөрчлөгдөөгүй)"
 fi
 
+# Migration орж ирсэн бол өмнө нь DB-г нөөцөлнө (буцаах цорын ганц зам). Алгасах: SKIP_BACKUP=1 bash scripts/deploy.sh
+if echo "$CHANGED" | grep -q '^prisma/migrations/'; then
+  if [ "${SKIP_BACKUP:-0}" = "1" ]; then
+    echo "==> SKIP_BACKUP=1 — нөөцлөлтийг алгаслаа"
+  else
+    BACKUP_DIR="${BACKUP_DIR:-$HOME/backups}"
+    mkdir -p "$BACKUP_DIR"
+    # .env-ийн DATABASE_URL: хашилт болон Prisma-ийн ?schema=… query-г хасна (pg_dump таньдаггүй).
+    DB_URL=$(grep -E '^DATABASE_URL=' .env | head -1 | cut -d= -f2- | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//' -e 's/?.*$//')
+    if [ -z "$DB_URL" ]; then
+      echo "!! .env-д DATABASE_URL олдсонгүй — нөөцөлж чадсангүй. (Алгасах бол SKIP_BACKUP=1)" >&2
+      exit 1
+    fi
+    BACKUP_FILE="$BACKUP_DIR/pre-deploy-$(date +%Y%m%d-%H%M%S)-${BEFORE:0:7}.dump"
+    echo "==> migration өөрчлөгдсөн → pg_dump → $BACKUP_FILE"
+    pg_dump "$DB_URL" -Fc -f "$BACKUP_FILE"
+    echo "    сэргээх: pg_restore --clean --if-exists -d \"<DATABASE_URL>\" \"$BACKUP_FILE\""
+    # Сүүлийн 10 нөөцийг л үлдээнэ.
+    ls -1t "$BACKUP_DIR"/pre-deploy-*.dump 2>/dev/null | tail -n +11 | xargs -r rm -f
+  fi
+fi
+
 echo "==> prisma migrate deploy"
 npx prisma migrate deploy
 

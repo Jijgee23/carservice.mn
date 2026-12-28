@@ -29,6 +29,8 @@ async function setup(payments: Array<{ id: string; method: string; sessionId: st
     auditLog: { create: async () => ({}) },
     serviceOrder: { findFirst: async () => order, update: async () => ({}) },
     cashSession: { findFirst: async () => sessions.find((s) => s.closedAt == null) ?? null },
+    // Төлбөрийн буцаалт: no refunds in this fixture (reverse guard PAYMENT_HAS_REFUNDS stays quiet).
+    orderRefund: { aggregate: async () => ({ _sum: { amount: null } }) },
     orderPayment: {
       findFirst: async ({ where }: { where: { id?: string } }) => pays.find((p) => p.status === "PAID" && (!where.id || p.id === where.id)) ?? null,
       findMany: async ({ where }: { where: { status?: string } }) => pays.filter((p) => !where.status || p.status === where.status),

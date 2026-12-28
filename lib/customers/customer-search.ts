@@ -4,6 +4,7 @@
 // хязгаарлалтыг дуудагч өөрөө хариуцна.
 
 import type { Prisma } from "@/app/generated/prisma/client";
+import { normalizedPhoneSearchTerm } from "@/lib/list-search-terms";
 
 /** Хайлтын текст 1–7 цифрээс бүрдсэн үед л регистрээр хайна (8 оронтой утас хамаарахгүй). */
 export function orgRegnumSearchTerm(q: string | null | undefined): string | null {
@@ -19,7 +20,7 @@ export function customerRegnumClause(
   return term ? { orgRegnum: { startsWith: term } } : null;
 }
 
-/** Нэр (case-insensitive) + утас + регистр. Хоосон текст → хоосон массив. */
+/** Нэр (case-insensitive) + утас (түүхий + зай/зураасгүй) + регистр. Хоосон текст → хоосон массив. */
 export function customerTextSearchClauses(
   q: string | null | undefined,
 ): Prisma.CustomerWhereInput[] {
@@ -29,6 +30,9 @@ export function customerTextSearchClauses(
     { fullName: { contains: t, mode: "insensitive" } },
     { phone: { contains: t } },
   ];
+  // "9911-2233" / "9911 2233" → хадгалагдсан "99112233"-тай таарна.
+  const phone = normalizedPhoneSearchTerm(t);
+  if (phone) clauses.push({ phone: { contains: phone } });
   const regnum = customerRegnumClause(t);
   if (regnum) clauses.push(regnum);
   return clauses;

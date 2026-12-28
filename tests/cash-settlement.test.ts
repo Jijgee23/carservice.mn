@@ -110,6 +110,8 @@ async function makeDb(seed: { orders: Array<Record<string, unknown>>; payments?:
   const locks: string[] = [];
   const db = {
     orders: seed.orders.map((o) => ({ ...o })),
+    /** Live (not voided) refund total per order id — read by the void guard through orderRefund.aggregate. */
+    refunds: {} as Record<string, unknown>,
     payments: (seed.payments ?? []).map((p) => ({ ...p })),
     settlements: [] as Array<Record<string, unknown>>,
     openSessionId: "sess-default" as string | null, // an open register is now required for every settlement write
@@ -135,7 +137,10 @@ async function makeDb(seed: { orders: Array<Record<string, unknown>>; payments?:
         return null;
       },
     },
+    // Төлбөрийн арга салбараар: nothing turned off in this fixture.
+    branchDisabledPaymentAccount: { findFirst: async () => null },
     cashTransactionType: { findFirst: async () => ({ id: "type-settle" }) },
+    orderRefund: { aggregate: async ({ where }: { where: { orderId: string } }) => ({ _sum: { amount: db.refunds[where.orderId] ?? null } }) },
     serviceOrder: {
       findMany: async ({ where }: { where: { id: { in: string[] } } }) => db.orders.filter((o) => where.id.in.includes(o.id as string)),
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => { Object.assign(db.orders.find((o) => o.id === where.id)!, data); },
@@ -275,6 +280,22 @@ test("runVoidSettlement: cancels every settlement payment, recomputes orders, vo
   assert.deepEqual(db.orders.map((o) => o.paymentStatus), ["UNPAID", "UNPAID"]);
   await assert.rejects(s.runVoidSettlement(tx, base), code("SETTLEMENT_ALREADY_VOIDED"));
   await assert.rejects(s.runVoidSettlement(tx, { ...base, settlementId: "missing" }), code("SETTLEMENT_NOT_FOUND"));
+});
+
+test("runVoidSettlement: a live refund that the void would leave uncovered blocks it (422 PAYMENT_HAS_REFUNDS), nothing changes", async () => {
+  const s = await import("../lib/cash/settlement");
+  const { db, tx } = await makeDb({ orders: [order({ id: "o1", totalAmount: await D(100) }), order({ id: "o2", totalAmount: await D(200) })] });
+  const id = await s.runCreateSettlement(tx, createInput());
+  const base = { tenantId: "t1", actorId: "u2", settlementId: id, scope: null, reason: "oops" };
+  db.refunds.o2 = await D(50);
+  await assert.rejects(s.runVoidSettlement(tx, base), (e: unknown) => code("PAYMENT_HAS_REFUNDS")(e) && (e as { status: number }).status === 422);
+  assert.equal(db.settlements[0].voidedAt, null, "settlement stays live");
+  assert.deepEqual(db.payments.map((p) => p.status), ["PAID", "PAID"]);
+  assert.equal(db.txns[0].voidedAt ?? null, null);
+  // once the refund is voided the settlement can be voided again
+  delete db.refunds.o2;
+  await s.runVoidSettlement(tx, base);
+  assert.ok(db.settlements[0].voidedAt);
 });
 
 // ---- structural guards ---------------------------------------------------------------------

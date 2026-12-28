@@ -10,6 +10,7 @@ import {
   parseVehicleListQuery,
   type VehicleListQuery,
 } from "../lib/vehicles/vehicle-list-query";
+import { normalizePlate } from "../lib/vehicle-plate";
 
 // P3-B6 — shared, validated list/search query contract for customers and
 // vehicles. Pure functions, no Prisma client, no DB required: genuine
@@ -141,6 +142,8 @@ test(
       tenantId: "tenant-a",
       OR: [
         { vehicle: { plate: { contains: "Toyota", mode: "insensitive" } } },
+        // Plate-normalised form of the query (differs from the raw text).
+        { vehicle: { plate: { contains: normalizePlate("Toyota"), mode: "insensitive" } } },
         { vehicle: { make: { contains: "Toyota", mode: "insensitive" } } },
         { vehicle: { model: { contains: "Toyota", mode: "insensitive" } } },
         { vehicle: { vin: { contains: "Toyota", mode: "insensitive" } } },

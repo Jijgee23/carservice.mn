@@ -313,12 +313,23 @@ export function toPickerAccount(dto: PaymentAccountDto) {
   };
 }
 
-/** Active accounts for payment pickers: any authenticated staff. */
-export async function listPickerAccounts(tenantId: string) {
-  const rows = (await prisma.paymentAccount.findMany({
-    where: { tenantId, isActive: true },
-    orderBy: [{ type: "asc" }, { name: "asc" }, { id: "asc" }],
-    select: SELECT,
-  })) as Row[];
-  return rows.map((r) => toPickerAccount(toDto(r)));
+/**
+ * Active accounts for payment pickers: any authenticated staff.
+ * `branchId` given: accounts turned off for that branch (BranchDisabledPaymentAccount) are left out.
+ * Every item carries `disabledBranchIds` so pickers whose branch is chosen in the dialog can filter client-side.
+ */
+export async function listPickerAccounts(tenantId: string, branchId?: string | null) {
+  const [rows, disabled] = await Promise.all([
+    prisma.paymentAccount.findMany({
+      where: { tenantId, isActive: true },
+      orderBy: [{ type: "asc" }, { name: "asc" }, { id: "asc" }],
+      select: SELECT,
+    }) as Promise<Row[]>,
+    prisma.branchDisabledPaymentAccount.findMany({ where: { tenantId }, select: { branchId: true, paymentAccountId: true } }),
+  ]);
+  const byAccount = new Map<string, string[]>();
+  for (const d of disabled) byAccount.set(d.paymentAccountId, [...(byAccount.get(d.paymentAccountId) ?? []), d.branchId]);
+  return rows
+    .map((r) => ({ ...toPickerAccount(toDto(r)), disabledBranchIds: r.type === "CASH" ? [] : (byAccount.get(r.id) ?? []) }))
+    .filter((a) => !branchId || !a.disabledBranchIds.includes(branchId));
 }

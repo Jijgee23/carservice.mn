@@ -95,7 +95,7 @@ export async function getOrderQuickContextAction(
   if (canRecord && remaining.gt(0)) {
     const [openIds, banks] = await Promise.all([
       openSessionBranchIds(user.tenantId, [order.branchId]),
-      listPickerAccounts(user.tenantId),
+      listPickerAccounts(user.tenantId, order.branchId),
     ]);
     payment = {
       remaining: remaining.toString(),

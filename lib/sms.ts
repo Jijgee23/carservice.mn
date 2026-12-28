@@ -41,6 +41,9 @@ function normalizePhone(phone: string): string {
 /**
  * Дурын текст SMS илгээх ерөнхий функц — `SMS_PROVIDER`-оор gateway сонгоно.
  */
+/** Gateway удаан/унасан үед хүсэлт (нэвтрэх, нууц үг сэргээх) гацахаас сэргийлэх дээд хүлээлт. */
+const SMS_FETCH_TIMEOUT_MS = 8_000;
+
 export async function sendSms(phone: string, text: string): Promise<boolean> {
   const provider = (process.env.SMS_PROVIDER ?? "sendsms").toLowerCase();
   return provider === "callpro"
@@ -61,6 +64,9 @@ async function sendViaSendSms(phone: string, text: string): Promise<boolean> {
   if (!apiKey || !apiToken) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(`[sms] SEND_SMS тохиргоо дутуу — "${text}" -> ${phone} илгээхгүй.`);
+    } else {
+      // Прод дээр чимээгүй унахгүй: тохиргоо дутуу бол OTP хэзээ ч очихгүй (агуулга/дугаарыг логлохгүй).
+      console.error("[sms] SEND_SMS_API_KEY / SEND_SMS_API_TOKEN тохируулаагүй — SMS илгээгдэхгүй.");
     }
     return false;
   }
@@ -85,6 +91,7 @@ async function sendViaSendSms(phone: string, text: string): Promise<boolean> {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ apiKey, apiToken, phone: to, message }),
+      signal: AbortSignal.timeout(SMS_FETCH_TIMEOUT_MS),
     });
     const body = await res.text();
     if (!res.ok) {
@@ -134,6 +141,7 @@ async function sendViaCallPro(phone: string, text: string): Promise<boolean> {
     const res = await fetch(`${apiUrl}?${qs}`, {
       method: "GET",
       headers: { "x-api-key": apiKey },
+      signal: AbortSignal.timeout(SMS_FETCH_TIMEOUT_MS),
     });
     if (!res.ok) {
       console.error(`[sms] gateway алдаа ${res.status}: ${await res.text()}`);

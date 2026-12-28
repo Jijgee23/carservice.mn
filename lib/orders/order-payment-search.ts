@@ -21,6 +21,25 @@ export type PayableOrderRow = {
 };
 
 /**
+ * Free-text order match shared by the cash pickers (payable / refundable): number, plate (current or snapshot),
+ * customer phone/name/register, vehicle owner register. null for an empty query.
+ */
+export function orderTextSearchWhere(raw: string | null | undefined): Prisma.ServiceOrderWhereInput | null {
+  const q = (raw ?? "").trim().slice(0, MAX_QUERY_LENGTH);
+  if (!q) return null;
+  const contains = { contains: q, mode: "insensitive" as const };
+  return {
+    OR: [
+      { number: contains },
+      { plateSnapshot: contains },
+      { vehicle: { plate: contains } },
+      ...customerRelationSearchClauses(q, (customer) => ({ customer })),
+      { vehicle: { ownerRegnum: contains } },
+    ],
+  };
+}
+
+/**
  * Orders that can still take a payment, for ONE branch: not fully paid, not
  * internal, not cancelled (completed postpaid included), with a positive total.
  * `q` matches number, plate (current or snapshot), customer phone/name, and register
@@ -32,21 +51,10 @@ export function buildPayableOrderSearchWhere(options: {
   readWhere?: Prisma.ServiceOrderWhereInput;
   q?: string | null;
 }): Prisma.ServiceOrderWhereInput {
-  const q = (options.q ?? "").trim().slice(0, MAX_QUERY_LENGTH);
   const and: Prisma.ServiceOrderWhereInput[] = [];
   if (options.readWhere) and.push(options.readWhere);
-  if (q) {
-    const contains = { contains: q, mode: "insensitive" as const };
-    and.push({
-      OR: [
-        { number: contains },
-        { plateSnapshot: contains },
-        { vehicle: { plate: contains } },
-        ...customerRelationSearchClauses(q, (customer) => ({ customer })),
-        { vehicle: { ownerRegnum: contains } },
-      ],
-    });
-  }
+  const match = orderTextSearchWhere(options.q);
+  if (match) and.push(match);
   return {
     tenantId: options.tenantId,
     branchId: options.branchId,

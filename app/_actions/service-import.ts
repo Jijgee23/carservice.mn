@@ -8,6 +8,7 @@ import { ImportParseError, parseImportWorkbook } from "@/lib/import/xlsx-server"
 import { parseServiceImportPayload, type ServiceImportResult } from "@/lib/services/import";
 import { existingServiceCodes, isImportServiceKind, runServiceImportForActor } from "@/lib/services/import-service";
 import { assertActiveSubscription } from "@/lib/subscription-server";
+import { unstable_rethrow } from "next/navigation";
 
 // «Excel-ээс ажил / сэлбэг оруулах» (/dashboard/services/import?type=labor|goods).
 // parse (файл → гарчиг + мөр), checkCodes (бүртгэлтэй код), import (үүсгэх).
@@ -27,6 +28,7 @@ export async function parseServiceImportAction(formData: FormData): Promise<Pars
   try {
     await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const file = formData.get("file");
@@ -54,6 +56,7 @@ export async function checkServiceImportCodesAction(
   try {
     user = await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   if (!isImportServiceKind(type) || !Array.isArray(codes) || codes.length > 1000 || codes.some((c) => typeof c !== "string")) {
@@ -68,6 +71,7 @@ export async function importServicesAction(type: unknown, payload: unknown): Pro
   try {
     user = await authorizeImport();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
   const rows = parseServiceImportPayload(payload);

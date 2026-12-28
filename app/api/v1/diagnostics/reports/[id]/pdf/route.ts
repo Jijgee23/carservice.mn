@@ -52,7 +52,7 @@ export async function GET(
       },
       branch: { select: { id: true, name: true } },
       filledBy: { select: { id: true, firstName: true, lastName: true } },
-      order: { select: { id: true, number: true, assignedToId: true, branchId: true } },
+      order: { select: { id: true, number: true, assignedToId: true, branchId: true, items: { select: { assignedToId: true } } } }, // items: "item" горимын мөрийн засварчин (canViewOrder)
     },
   });
   // 404 (not 403) for both "does not exist" and "exists but out of this

@@ -66,41 +66,43 @@ model Tenant {
   // /discover-ийн «ямар ажил хийлгэх вэ?» хайлтад (lib/tenant-service-keys.ts).
   serviceKeys SystemServiceKey[] @relation("TenantServiceKeys")
 
-  users                    User[]
-  branches                 Branch[]
-  customers                Customer[]
-  tenantVehicles           TenantVehicle[]
-  services                 Service[]
-  serviceOrders            ServiceOrder[]
-  serviceOrderCategories   ServiceOrderCategory[]
-  orderTimeBookings        OrderTimeBooking[]
-  diagnosticTemplates      DiagnosticTemplate[]
-  diagnosticTemplateGrants DiagnosticTemplateGrant[]
-  diagnosticReports        DiagnosticReport[]
-  units                    Unit[]
-  categories               Category[]
-  subscriptions            Subscription[]
-  subscriptionPayments     SubscriptionPayment[]
-  quoteRequests            QuoteRequest[]
-  reviews                  Review[]
-  auditLogs                AuditLog[]
-  qpaySettings             TenantQPaySettings?
-  orderSettings            TenantOrderSettings?
-  photos                   TenantPhoto[]
-  roleOverrides            TenantRoleOverride[]
-  orderPayments            OrderPayment[]
-  cashTransactionTypes     CashTransactionType[]
-  cashTransactions         CashTransaction[]
-  postpaidSettlements      PostpaidSettlement[]
-  cashSessions             CashSession[]
-  paymentAccounts          PaymentAccount[]
-  stockCounts              StockCount[]
-  stockCountLines          StockCountLine[]
-  appointments             Appointment[]
-  appointmentPayments      AppointmentPayment[]
-  notifications            Notification[]
-  feedback                 Feedback[]
-  feedbackMessages         FeedbackMessage[]
+  users                         User[]
+  branches                      Branch[]
+  customers                     Customer[]
+  tenantVehicles                TenantVehicle[]
+  services                      Service[]
+  serviceOrders                 ServiceOrder[]
+  serviceOrderCategories        ServiceOrderCategory[]
+  orderTimeBookings             OrderTimeBooking[]
+  diagnosticTemplates           DiagnosticTemplate[]
+  diagnosticTemplateGrants      DiagnosticTemplateGrant[]
+  diagnosticReports             DiagnosticReport[]
+  units                         Unit[]
+  categories                    Category[]
+  subscriptions                 Subscription[]
+  subscriptionPayments          SubscriptionPayment[]
+  quoteRequests                 QuoteRequest[]
+  reviews                       Review[]
+  auditLogs                     AuditLog[]
+  qpaySettings                  TenantQPaySettings?
+  orderSettings                 TenantOrderSettings?
+  photos                        TenantPhoto[]
+  roleOverrides                 TenantRoleOverride[]
+  orderPayments                 OrderPayment[]
+  cashTransactionTypes          CashTransactionType[]
+  cashTransactions              CashTransaction[]
+  orderRefunds                  OrderRefund[]
+  postpaidSettlements           PostpaidSettlement[]
+  cashSessions                  CashSession[]
+  paymentAccounts               PaymentAccount[]
+  branchDisabledPaymentAccounts BranchDisabledPaymentAccount[]
+  stockCounts                   StockCount[]
+  stockCountLines               StockCountLine[]
+  appointments                  Appointment[]
+  appointmentPayments           AppointmentPayment[]
+  notifications                 Notification[]
+  feedback                      Feedback[]
+  feedbackMessages              FeedbackMessage[]
 }
 
 enum Plan {
@@ -179,6 +181,8 @@ model User {
   assignedServiceItems       ServiceItem[]               @relation("ServiceItemAssignedTo")
   cashEntriesCreated         CashTransaction[]           @relation("CashTransactionCreatedBy")
   cashEntriesVoided          CashTransaction[]           @relation("CashTransactionVoidedBy")
+  orderRefundsCreated        OrderRefund[]               @relation("OrderRefundCreatedBy")
+  orderRefundsVoided         OrderRefund[]               @relation("OrderRefundVoidedBy")
   postpaidSettlementsCreated PostpaidSettlement[]        @relation("PostpaidSettlementCreatedBy")
   postpaidSettlementsVoided  PostpaidSettlement[]        @relation("PostpaidSettlementVoidedBy")
   cashSessionsOpened         CashSession[]               @relation("CashSessionOpenedBy")
@@ -290,6 +294,10 @@ model Branch {
   slotMinutes  Int? // нэг цагийн нүхний урт (минут). null бол 30.
   slotCapacity Int? // нэг нүхэнд зэрэг авах захиалгын тоо. null бол 1.
 
+  // --- Төлбөрийн арга (салбараар) ---
+  // Тенантын QPay идэвхтэй ч энэ салбарт QPay-г унтраах (true = энэ салбарт QPay гаргахгүй, нэхэмжлэх үүсгэхгүй).
+  qpayDisabled Boolean @default(false)
+
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -300,6 +308,7 @@ model Branch {
   photos                            TenantPhoto[]
   serviceOrders                     ServiceOrder[]
   cashTransactions                  CashTransaction[]
+  orderRefunds                      OrderRefund[]
   postpaidSettlements               PostpaidSettlement[]
   cashSessions                      CashSession[]
   diagnosticReports                 DiagnosticReport[]
@@ -314,6 +323,7 @@ model Branch {
   employeeWorkScheduleSegments      EmployeeWorkScheduleSegment[]
   employeeScheduleExceptionSegments EmployeeScheduleExceptionSegment[]
   reviews                           Review[]
+  disabledPaymentAccounts           BranchDisabledPaymentAccount[]
 
   @@index([tenantId])
 }
@@ -666,6 +676,7 @@ model ServiceOrder {
   timeBookings OrderTimeBooking[]
   reports      DiagnosticReport[]
   payments     OrderPayment[]
+  refunds      OrderRefund[]
   appointment  Appointment?
   review       Review?
   intakePhotos ServiceOrderIntakePhoto[]
@@ -678,6 +689,9 @@ model ServiceOrder {
   @@index([tenantId, isPostpaid])
   @@index([tenantId, isInternal])
   @@index([tenantId, plateSnapshot])
+  // Жагсаалтын анхдагч эрэмбэ (createdAt), нүүр хуудас/тайлангийн хугацааны шүүлт (completedAt).
+  @@index([tenantId, createdAt])
+  @@index([tenantId, completedAt])
   @@index([branchId, scheduledAt])
   // FK-ууд — харилцагч/машины түүх, техникчийн ажил, Restrict cascade шалгалт.
   @@index([customerId])
@@ -1517,6 +1531,35 @@ model CashTransaction {
   @@index([settlementId])
 }
 
+// Захиалгын төлбөрийн буцаалт (refund): үйлчлүүлэгчид мөнгө буцаасныг гараар бүртгэнэ (бэлэн/данс/POS/бусад).
+// Анхны төлбөр хэвээр (хаагдсан ээлжийн ч гэсэн); буцаалт нь нээлттэй ээлжид ORDER_REFUND ЗАРЛАГА болж орно
+// (cashTransactionId). Захиалгын төлбөрийн төлөв, авлага өөрчлөгдөхгүй. Нийт идэвхтэй буцаалт <= PAID төлбөрийн нийлбэр.
+// Санхүүгийн бичлэг — Restrict. Алдаатай буцаалтыг ээлж нь нээлттэй байхад voidedAt-аар хүчингүй болгоно.
+model OrderRefund {
+  id                String             @id @default(cuid())
+  tenantId          String
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  orderId           String
+  order             ServiceOrder       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  branchId          String
+  branch            Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  amount            Decimal            @db.Decimal(12, 2)
+  method            OrderPaymentMethod
+  bankId            String?
+  bankAccount       PaymentAccount?    @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  reason            String
+  cashTransactionId String?            @unique
+  createdById       String
+  createdBy         User               @relation("OrderRefundCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt         DateTime           @default(now())
+  voidedAt          DateTime?
+  voidedById        String?
+  voidedBy          User?              @relation("OrderRefundVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, orderId])
+  @@index([tenantId, branchId, createdAt])
+}
+
 // Дараа тооцооны нэгтгэсэн төлөлт (Phase C2).
 model PostpaidSettlement {
   id          String             @id @default(cuid())
@@ -1628,11 +1671,31 @@ model PaymentAccount {
 
   orderPayments       OrderPayment[]
   cashTransactions    CashTransaction[]
+  orderRefunds        OrderRefund[]
   postpaidSettlements PostpaidSettlement[]
+  disabledBranches    BranchDisabledPaymentAccount[]
 
   @@unique([tenantId, type, accountNumber])
   @@unique([tenantId, type, legacyCode])
   @@index([tenantId, isActive])
+}
+
+// Per-branch opt-out of a tenant payment method (Төлбөрийн арга салбараар). Default: every active PaymentAccount is
+// available in every branch; a row here hides it from that branch's pickers and makes the server reject new
+// payments / cash entries / settlements recorded against it in that branch. Existing records are untouched.
+// CASH rows are never disabled per branch (the tenant's «Бэлэн» is always available, like its isActive rule).
+model BranchDisabledPaymentAccount {
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId         String
+  branch           Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  paymentAccountId String
+  paymentAccount   PaymentAccount @relation(fields: [paymentAccountId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+
+  @@id([branchId, paymentAccountId])
+  @@index([tenantId])
+  @@index([paymentAccountId])
 }
 
 // --- SubscriptionPayment (тенант төлбөр + QPay invoice) -----------------

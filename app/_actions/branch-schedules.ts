@@ -17,6 +17,7 @@ import {
   upsertBranchScheduleException,
   upsertBranchScheduleSeason,
 } from "@/lib/branch-schedule-commands";
+import { unstable_rethrow } from "next/navigation";
 
 // Бизнес логик (validation, Branch row lock + prisma.$transaction, impact
 // шалгалт, audit) нь lib/branch-schedule-commands.ts-д — мобайл staff API
@@ -70,6 +71,7 @@ export async function upsertBranchScheduleExceptionAction(
 ): Promise<BranchScheduleActionState> {
   let auth;
   try { auth = await authorizeBranch(branchId); } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Эрх шалгахад алдаа гарлаа." };
   }
   // S13 Phase 4: impact.erased → хатуу хориг; impact.clipped.length > 0 && !confirmed
@@ -98,6 +100,7 @@ export async function upsertBranchScheduleSeasonAction(
 ): Promise<BranchScheduleActionState> {
   let auth;
   try { auth = await authorizeBranch(branchId); } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Эрх шалгахад алдаа гарлаа." };
   }
   const confirmed = s(formData, "confirmed") === "true";

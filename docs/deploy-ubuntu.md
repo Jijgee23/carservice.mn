@@ -201,7 +201,16 @@ sudo certbot --nginx -d carservice.mn -d www.carservice.mn
 # Хугацаа дууссан ажилтныг идэвхгүй болгох (login өөрөө шалгадаг ч жагсаалтын
 # статусыг тогтвортой байлгана) — өдөр бүр 00:10
 10 0 * * * curl -fsS -H "Authorization: Bearer ШИНИЙ_CRON_SECRET" https://carservice.mn/api/cron/deactivate-expired-users > /dev/null 2>&1
+# Дараагийн үйлчилгээний сануулга (Service.reminderIntervalMonths) — өдөр бүр 10:00
+0 10 * * * curl -fsS -H "Authorization: Bearer ШИНИЙ_CRON_SECRET" https://carservice.mn/api/cron/service-reminders > /dev/null 2>&1
 ```
+
+> **Анхаар:** `> /dev/null 2>&1` нь алдааг ч нуудаг — cron ажиллахаа больсныг (CRON_SECRET зөрсөн, апп унасан)
+> хэн ч мэдэхгүй. Гаралтыг файлд хадгалахыг зөвлөнө: мөрийн төгсгөлийг
+> `>> /home/ubuntu/logs/cron.log 2>&1` болгож (`mkdir -p /home/ubuntu/logs`), logrotate-д нэм.
+>
+> **Health check:** `GET https://carservice.mn/api/health` нь DB-д `SELECT 1` хийж 200 / 503 буцаана —
+> гадны uptime monitor (UptimeRobot г.м.)-ийг үүн рүү чиглүүл.
 `CRON_SECRET`-ийг `.env`-ийнхтэй ижил болго.
 
 ---

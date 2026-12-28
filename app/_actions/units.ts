@@ -8,6 +8,7 @@ import { logAudit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SYSTEM_UNIT_NAMES } from "@/lib/units";
+import { unstable_rethrow } from "next/navigation";
 
 export type UnitActionState = {
   ok: boolean;
@@ -58,6 +59,7 @@ export async function createUnitAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 
@@ -111,6 +113,7 @@ export async function updateUnitAction(
   try {
     user = await authorizeOwner();
   } catch (e) {
+    unstable_rethrow(e);
     return { ok: false, message: e instanceof Error ? e.message : "Алдаа" };
   }
 

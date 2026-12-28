@@ -31,9 +31,7 @@ export async function activateSubscriptionPayment(
   >,
   opts: { paidAt: Date; qpayPaymentId?: string | null; note: string },
 ): Promise<{ subscriptionId: string } | null> {
-  const end = periodEndDate(opts.paidAt, payment.period);
-
-  return prisma.$transaction(async (tx) => {
+  return await prisma.$transaction(async (tx) => {
     // Callback + web poll + SuperAdmin гар баталгаажуулалт зэрэг ирэхэд
     // давхар Subscription үүсэхээс сэргийлж SubscriptionPayment мөрийг түгжинэ:
     // хоёр дахь transaction эхнийхийг commit хийтэл хүлээгээд PAID-г харна.
@@ -46,6 +44,22 @@ export async function activateSubscriptionPayment(
       select: { status: true },
     });
     if (fresh?.status === "PAID") return null;
+
+    // Эрт сунгалт: ижил багцын төлбөртэй (туршилт биш) идэвхтэй хугацаа үлдсэн бол
+    // шинэ хугацааг төлсөн өдрөөс биш, одоогийн дуусах өдрөөс үргэлжлүүлж тоолно —
+    // урьдчилж төлсөн харилцагч үлдсэн өдрөө алдахгүй.
+    const current = await tx.subscription.findFirst({
+      where: {
+        tenantId: payment.tenantId,
+        status: "ACTIVE",
+        plan: payment.plan,
+        isTrial: false,
+        endsAt: { gt: opts.paidAt },
+      },
+      orderBy: { endsAt: "desc" },
+      select: { endsAt: true },
+    });
+    const end = periodEndDate(current?.endsAt ?? opts.paidAt, payment.period);
 
     await tx.subscription.updateMany({
       where: { tenantId: payment.tenantId, status: { in: ["TRIAL", "ACTIVE"] } },

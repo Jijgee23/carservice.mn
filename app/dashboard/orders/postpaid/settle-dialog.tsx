@@ -11,7 +11,7 @@ import { DatePicker } from "@/app/_components/date-picker";
 import { Btn, Field } from "@/app/_components/landing-ops-ui";
 import { Modal } from "@/app/_components/modal";
 import { formatPriceInput, formatTugrik } from "@/lib/orders";
-import { PaymentMethodModal, choiceBankValue, paymentChoiceSummary, type PaymentAccountOption, type PaymentChoice } from "../../_components/payment-method-modal";
+import { PaymentMethodModal, accountsForBranch, choiceBankValue, paymentChoiceSummary, type PaymentAccountOption, type PaymentChoice } from "../../_components/payment-method-modal";
 import { PosSimulatorModal } from "../../_components/pos-simulator";
 import { NO_OPEN_SESSION_REASON, NoOpenSessionNotice } from "../../cash/session-warning";
 
@@ -66,7 +66,7 @@ export function SettleButton(props: Props) {
   );
 }
 
-function SettleForm({ branches, defaultBranchId, customers, banks, canManageAccounts, today, openBranchIds, hideBranches = false, onDone }: Props & { onDone: () => void }) {
+function SettleForm({ branches, defaultBranchId, customers, banks: allBanks, canManageAccounts, today, openBranchIds, hideBranches = false, onDone }: Props & { onDone: () => void }) {
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [customerId, setCustomerId] = useState("");
   const [orders, setOrders] = useState<EligibleOrder[] | null>(null);
@@ -77,6 +77,8 @@ function SettleForm({ branches, defaultBranchId, customers, banks, canManageAcco
   const [choice, setChoice] = useState<PaymentChoice>({ method: "CASH", bank: "" });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [posOpen, setPosOpen] = useState(false);
+  // Төлбөрийн арга салбараар: only accounts the chosen branch has not turned off.
+  const banks = accountsForBranch(allBanks, branchId);
   const method = choice.method;
   const bank = choice.bank;
   const [date, setDate] = useState(today);
@@ -118,6 +120,7 @@ function SettleForm({ branches, defaultBranchId, customers, banks, canManageAcco
 
   function pickBranch(value: string) {
     setBranchId(value);
+    if (choice.bank && !accountsForBranch(allBanks, value).some((b) => b.id === choice.bank)) setChoice({ method: "CASH", bank: "" });
     setOrders(null);
     setStaleNotice(null);
     setSubmitError(null);

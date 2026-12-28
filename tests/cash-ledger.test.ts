@@ -79,6 +79,7 @@ test("system type guards: locked for edit; unusable for manual entries; directio
     ["ORDER_PAYMENT", "INCOME", "Засварын орлого"],
     ["POSTPAID_SETTLEMENT", "INCOME", "Дараа тооцоо"],
     ["INTERNAL_REPAIR", "EXPENSE", "Дотоод засварын зардал"],
+    ["ORDER_REFUND", "EXPENSE", "Төлбөрийн буцаалт"],
   ]);
   assert.deepEqual(rules.DEFAULT_TYPE_DEFS.map((d) => `${d.direction}:${d.name}`), [
     "INCOME:Бусад орлого", "INCOME:Сэлбэг худалдаа", "EXPENSE:Сэлбэг худалдан авалт", "EXPENSE:Цалин, урьдчилгаа",
@@ -297,12 +298,12 @@ test("ensureSystemTypes seeds the 5 system types always and editable defaults on
     return created;
   };
   const fresh = await run([]);
-  assert.equal(fresh.length, 3 + 7);
+  assert.equal(fresh.length, 4 + 7);
   assert.ok(fresh.every((r) => r.tenantId === "t1"));
-  assert.equal(fresh.filter((r) => r.systemKey).length, 3);
+  assert.equal(fresh.filter((r) => r.systemKey).length, 4);
   const partial = await run([{ systemKey: "ORDER_PAYMENT" }]);
-  assert.deepEqual(partial.map((r) => r.systemKey), ["POSTPAID_SETTLEMENT", "INTERNAL_REPAIR"]); // no defaults re-seeded
-  assert.deepEqual(await run([{ systemKey: "ORDER_PAYMENT" }, { systemKey: "POSTPAID_SETTLEMENT" }, { systemKey: "INTERNAL_REPAIR" }, { systemKey: "CLOSED_SESSION_VOID_OUT" }]), []);
+  assert.deepEqual(partial.map((r) => r.systemKey), ["POSTPAID_SETTLEMENT", "INTERNAL_REPAIR", "ORDER_REFUND"]); // no defaults re-seeded
+  assert.deepEqual(await run([{ systemKey: "ORDER_PAYMENT" }, { systemKey: "POSTPAID_SETTLEMENT" }, { systemKey: "INTERNAL_REPAIR" }, { systemKey: "ORDER_REFUND" }, { systemKey: "CLOSED_SESSION_VOID_OUT" }]), []);
 });
 
 // ---------------------------------------- structural: every path calls its hook
@@ -441,5 +442,5 @@ test("ensureSystemTypes adopts a same-direction same-name editable type instead 
   };
   await ensureSystemTypes(client as never, "t1");
   assert.deepEqual(updates, [{ where: { id: "x1" }, data: { systemKey: "ORDER_PAYMENT", isActive: true } }]);
-  assert.deepEqual(created.map((r) => r.systemKey), ["INTERNAL_REPAIR"]);
+  assert.deepEqual(created.map((r) => r.systemKey), ["INTERNAL_REPAIR", "ORDER_REFUND"]);
 });

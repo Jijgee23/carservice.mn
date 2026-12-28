@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 // GET /api/v1/banks — active payment accounts for pickers (any authenticated staff, numbers masked).
 // `banks` / `enabledBanks` / `configured` are kept for installed older staff apps: they list the legacy
 // bank codes of the tenant's active legacy bank accounts. Custom accounts need the new `accounts` field.
+// ?branchId=<id>: `accounts` leaves out those turned off for that branch (Төлбөрийн арга салбараар). Every account
+// also carries `disabledBranchIds`. Without the parameter the list is tenant-wide, as before.
 const LEGACY_LABELS: Record<string, string> = {
   KHAN: "Хаан банк",
   GOLOMT: "Голомт банк",
@@ -24,8 +26,9 @@ export async function GET(req: Request) {
   if (auth.response) return auth.response;
   try {
     const tenantId = auth.user.tenantId;
+    const branchId = new URL(req.url).searchParams.get("branchId")?.trim() || null;
     const [accounts, legacy] = await Promise.all([
-      listPickerAccounts(tenantId),
+      listPickerAccounts(tenantId, branchId),
       prisma.paymentAccount.findMany({
         where: { tenantId, isActive: true, type: "BANK_ACCOUNT", legacyCode: { not: null } },
         select: { legacyCode: true },

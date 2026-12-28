@@ -752,7 +752,8 @@ export async function listCancelledOrderItems(input: { actor: OrderCommandActor;
   if (!Number.isSafeInteger(input.pageSize) || input.pageSize < 1 || input.pageSize > MAX_ITEM_HISTORY_PAGE_SIZE) {
     throw new OrderCommandError("Хуудасны параметр буруу.", 400, "ITEM_HISTORY_PAGE_SIZE_INVALID");
   }
-  const order = await prisma.serviceOrder.findFirst({ where: { id: input.orderId, tenantId: input.actor.tenantId }, select: { id: true, branchId: true, assignedToId: true } });
+  // items: "item" горимын мөрийн засварчин (canViewOrderItemHistory → canViewOrder).
+  const order = await prisma.serviceOrder.findFirst({ where: { id: input.orderId, tenantId: input.actor.tenantId }, select: { id: true, branchId: true, assignedToId: true, items: { select: { assignedToId: true } } } });
   if (!order) throw new OrderCommandError("Засварын хуудас олдсонгүй.", 404, "ORDER_NOT_FOUND");
   if (!isOrderBranchInScope(input.actor, order.branchId, input.scope)) throw new OrderCommandError("Зөвхөн өөрийн салбарын засварын хуудсыг харна.", 404, "ORDER_OUT_OF_SCOPE");
   if (!canViewOrderItemHistory(input.actor, order)) throw new OrderCommandError("Танд мөрийн түүх харах эрх байхгүй.", 403, "ITEM_HISTORY_FORBIDDEN");

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEnabledModules } from "@/lib/plan-modules-server";
-import { canCreate, canDelete, canEdit, canView } from "@/lib/auth/roles";
+import { canCreate, canDelete, canEdit, canView, hasPermission } from "@/lib/auth/roles";
 import { BranchSettingsTab, BranchStaffTab } from "./branch-tabs";
+import { BranchPaymentMethodsSection } from "./branch-payment-methods";
+import { getBranchPaymentConfig } from "@/lib/branch-payment-methods";
 import { Btn, BtnLink, Chip } from "@/app/_components/landing-ops-ui";
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
@@ -81,6 +83,8 @@ export default async function EditBranchPage({
     }),
   ]);
   if (!branch) notFound();
+  // Төлбөрийн арга салбараар («Тохиргоо» таб).
+  const paymentConfig = await getBranchPaymentConfig(user.tenantId, branch.id);
   const [photos, staffRows] = await Promise.all([
     listTenantPhotos(user.tenantId, branch.id),
     prisma.user.findMany({
@@ -266,6 +270,15 @@ export default async function EditBranchPage({
                       canToggle={!hideBranches && canEdit(user, "branches")}
                       canRemove={!hideBranches && canDelete(user, "branches")}
                       reviewsHref={canView(user, "customers") ? "/dashboard/reviews" : null}
+                      paymentMethods={
+                        paymentConfig ? (
+                          <BranchPaymentMethodsSection
+                            config={paymentConfig}
+                            canManage={hasPermission(user, "cash.manage")}
+                            manageHref={hasPermission(user, "cash.manage") ? "/dashboard/payment_methods" : null}
+                          />
+                        ) : null
+                      }
                     />
                   ),
                 },
