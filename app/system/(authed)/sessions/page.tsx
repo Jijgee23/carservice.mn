@@ -4,6 +4,7 @@ import { EmptyState } from "@/app/_components/empty-state";
 import { FilterSelect, ResetFilters, SearchBox } from "@/app/_components/list-filters";
 import { PageHeader } from "@/app/_components/page-header";
 import { Pagination } from "@/app/_components/pagination";
+import { loginDeviceLabel, loginLocationUrl } from "@/lib/auth/login-device";
 import {
   type SessionStatus,
   deviceLabel,
@@ -41,6 +42,31 @@ function fmt(d: Date | null): string {
   });
 }
 
+type Tab = "web" | "mobile" | "userapp";
+
+const TABS: { key: Tab; label: string; hint: string }[] = [
+  { key: "web", label: "Вэб", hint: "Ажилтны вэб (хөтөч) нэвтрэлт" },
+  { key: "mobile", label: "Мобайл апп", hint: "Ажилтны мобайл аппын нэвтрэлт" },
+  { key: "userapp", label: "Хэрэглэгчийн апп", hint: "Хэрэглэгчийн (жолоочийн) аппын нэвтрэлт" },
+];
+
+type StaffRow = {
+  id: string;
+  device: string;
+  ip: string | null;
+  at: Date;
+  mapUrl: string | null;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  user: {
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    phone: string | null;
+    tenant: { name: string };
+  };
+};
+
 type Search = {
   tab?: string;
   q?: string;
@@ -55,54 +81,64 @@ export default async function SystemSessionsPage({
 }) {
   await requireSuperAdmin();
   const sp = await searchParams;
-  const tab = sp.tab === "customer" ? "customer" : "staff";
+  // Хуучин холбоос: staff → web, customer → userapp.
+  const tab: Tab =
+    sp.tab === "mobile"
+      ? "mobile"
+      : sp.tab === "userapp" || sp.tab === "customer"
+        ? "userapp"
+        : "web";
   const q = sp.q ?? "";
   const tenantId = sp.tenantId ?? "";
   const { page, pageSize, skip, take } = getPageInfo(sp.page);
 
-  const tabHref = (t: "staff" | "customer") => `/system/sessions?tab=${t}`;
 
   return (
     <div className="p-4 sm:p-6 max-w-full flex-1 flex flex-col min-h-0 w-full">
       <PageHeader
         title="Нэвтрэлт / Төхөөрөмж"
-        description="Ажилтан болон хэрэглэгчийн нэвтэрсэн төхөөрөмжийн түүх."
+        description="Вэб, ажилтны мобайл апп болон хэрэглэгчийн аппаар нэвтэрсэн түүх."
       />
 
       {/* Таб */}
       <div className="flex rounded-lg border border-[var(--oc-line)] overflow-hidden self-start mb-4">
-        <Link
-          href={tabHref("staff")}
-          className={`px-4 py-1.5 text-sm transition-colors ${
-            tab === "staff"
-              ? "bg-[var(--oc-accent)]/20 text-[var(--oc-accent)]"
-              : "text-[var(--oc-muted)] hover:bg-white/[0.06]"
-          }`}
-        >
-          Ажилтан
-        </Link>
-        <Link
-          href={tabHref("customer")}
-          className={`px-4 py-1.5 text-sm transition-colors border-l border-[var(--oc-line)] ${
-            tab === "customer"
-              ? "bg-[var(--oc-accent)]/20 text-[var(--oc-accent)]"
-              : "text-[var(--oc-muted)] hover:bg-white/[0.06]"
-          }`}
-        >
-          Хэрэглэгч
-        </Link>
+        {TABS.map((t, i) => (
+          <Link
+            key={t.key}
+            href={`/system/sessions?tab=${t.key}`}
+            title={t.hint}
+            className={`px-4 py-1.5 text-sm transition-colors ${
+              i > 0 ? "border-l border-[var(--oc-line)]" : ""
+            } ${
+              tab === t.key
+                ? "bg-[var(--oc-accent)]/20 text-[var(--oc-accent)]"
+                : "text-[var(--oc-muted)] hover:bg-white/[0.06]"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
       </div>
 
-      {tab === "staff" ? (
-        <StaffTab q={q} tenantId={tenantId} page={page} pageSize={pageSize} skip={skip} take={take} />
-      ) : (
+      {tab === "userapp" ? (
         <CustomerTab q={q} page={page} pageSize={pageSize} skip={skip} take={take} />
+      ) : (
+        <StaffTab
+          source={tab}
+          q={q}
+          tenantId={tenantId}
+          page={page}
+          pageSize={pageSize}
+          skip={skip}
+          take={take}
+        />
       )}
     </div>
   );
 }
 
 async function StaffTab({
+  source,
   q,
   tenantId,
   page,
@@ -110,6 +146,7 @@ async function StaffTab({
   skip,
   take,
 }: {
+  source: "web" | "mobile";
   q: string;
   tenantId: string;
   page: number;
@@ -128,36 +165,100 @@ async function StaffTab({
       { phone: { contains: q } },
     ];
   }
-  const where: Prisma.UserSessionWhereInput = { user: userWhere };
+  const userSelect = {
+    firstName: true,
+    lastName: true,
+    email: true,
+    phone: true,
+    tenant: { select: { name: true } },
+  } as const;
+  const tenantsQuery = prisma.tenant.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
 
-  const [tenants, rows, total] = await Promise.all([
-    prisma.tenant.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.userSession.findMany({
-      where,
-      orderBy: { lastSeenAt: "desc" },
-      skip,
-      take,
-      select: {
-        id: true,
-        userAgent: true,
-        ip: true,
-        createdAt: true,
-        lastSeenAt: true,
-        expiresAt: true,
-        revokedAt: true,
-        user: {
-          select: {
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true,
-            tenant: { select: { name: true } },
-          },
+  let rows: StaffRow[];
+  let total: number;
+  let tenants: { id: string; name: string }[];
+
+  if (source === "web") {
+    const where: Prisma.UserSessionWhereInput = { user: userWhere };
+    const [t, list, count] = await Promise.all([
+      tenantsQuery,
+      prisma.userSession.findMany({
+        where,
+        orderBy: { lastSeenAt: "desc" },
+        skip,
+        take,
+        select: {
+          id: true,
+          userAgent: true,
+          ip: true,
+          createdAt: true,
+          expiresAt: true,
+          revokedAt: true,
+          user: { select: userSelect },
         },
-      },
-    }),
-    prisma.userSession.count({ where }),
-  ]);
+      }),
+      prisma.userSession.count({ where }),
+    ]);
+    tenants = t;
+    total = count;
+    rows = list.map((r) => ({
+      id: r.id,
+      device: deviceLabel(r.userAgent),
+      ip: r.ip,
+      at: r.createdAt,
+      mapUrl: null,
+      expiresAt: r.expiresAt,
+      revokedAt: r.revokedAt,
+      user: r.user,
+    }));
+  } else {
+    // Rotation хэлхээний зөвхөн сүүлчийн холбоос = нэг нэвтрэлт (дундын мөрүүд нь түүх биш).
+    const where: Prisma.RefreshTokenWhereInput = { user: userWhere, replacedById: null };
+    const [t, list, count] = await Promise.all([
+      tenantsQuery,
+      prisma.refreshToken.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take,
+        select: {
+          id: true,
+          userAgent: true,
+          ip: true,
+          createdAt: true,
+          lastUsedAt: true,
+          expiresAt: true,
+          revokedAt: true,
+          deviceType: true,
+          deviceModel: true,
+          deviceOs: true,
+          latitude: true,
+          longitude: true,
+          user: { select: userSelect },
+        },
+      }),
+      prisma.refreshToken.count({ where }),
+    ]);
+    tenants = t;
+    total = count;
+    rows = list.map((r) => ({
+      id: r.id,
+      device: loginDeviceLabel(r) ?? deviceLabel(r.userAgent),
+      ip: r.ip,
+      at: r.lastUsedAt ?? r.createdAt,
+      mapUrl: loginLocationUrl(r.latitude, r.longitude),
+      expiresAt: r.expiresAt,
+      revokedAt: r.revokedAt,
+      user: r.user,
+    }));
+  }
+  const headers =
+    source === "web"
+      ? ["Байгууллага", "Ажилтан", "Утас", "Төхөөрөмж", "IP", "Нэвтэрсэн", "Төлөв"]
+      : ["Байгууллага", "Ажилтан", "Утас", "Төхөөрөмж", "IP", "Байршил", "Сүүлд идэвхтэй", "Төлөв"];
   const meta = buildMeta(total, page, pageSize);
 
   return (
@@ -180,13 +281,11 @@ async function StaffTab({
           <table className="w-full min-w-[860px]">
             <thead>
               <tr className="border-b border-[var(--oc-line2)]">
-                {["Байгууллага", "Ажилтан", "Утас", "Төхөөрөмж", "IP", "Нэвтэрсэн", "Төлөв"].map(
-                  (h) => (
-                    <th key={h} className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3">
-                      {h}
-                    </th>
-                  ),
-                )}
+                {headers.map((h) => (
+                  <th key={h} className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3">
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -207,13 +306,29 @@ async function StaffTab({
                       {r.user.phone ? formatPhone(r.user.phone) : "—"}
                     </td>
                     <td className="px-5 py-3 text-sm text-[var(--oc-muted)]">
-                      {deviceLabel(r.userAgent)}
+                      {r.device}
                     </td>
                     <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums">
                       {r.ip ?? "—"}
                     </td>
+                    {source === "mobile" && (
+                      <td className="px-5 py-3 text-xs text-[var(--oc-muted3)]">
+                        {r.mapUrl ? (
+                          <a
+                            href={r.mapUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[var(--oc-accent)] hover:underline"
+                          >
+                            Газрын зураг
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    )}
                     <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums whitespace-nowrap">
-                      {fmt(r.createdAt)}
+                      {fmt(r.at)}
                     </td>
                     <td className="px-5 py-3">
                       <span className={`text-xs px-2.5 py-1 rounded-full ${STATUS_BADGE[st]}`}>
@@ -232,7 +347,7 @@ async function StaffTab({
         page={meta.page}
         totalPages={meta.totalPages}
         total={meta.total}
-        params={{ tab: "staff", q, tenantId }}
+        params={{ tab: source, q, tenantId }}
         tone="danger"
       />
     </>
@@ -330,7 +445,7 @@ async function CustomerTab({
         page={meta.page}
         totalPages={meta.totalPages}
         total={meta.total}
-        params={{ tab: "customer", q }}
+        params={{ tab: "userapp", q }}
         tone="danger"
       />
     </>
