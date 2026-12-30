@@ -30,6 +30,8 @@ const STATUS_BADGE: Record<SessionStatus, string> = {
   expired: "bg-red-500/10 text-red-400 border border-red-500/20 light:bg-red-100 light:border-red-300 light:text-red-700",
 };
 
+const PLATFORM_LABEL: Record<string, string> = { IOS: "iOS", ANDROID: "Android", WEB: "Вэб" };
+
 function fmt(d: Date | null): string {
   if (!d) return "—";
   return d.toLocaleString("mn-MN", {
@@ -235,6 +237,8 @@ async function StaffTab({
           deviceType: true,
           deviceModel: true,
           deviceOs: true,
+          deviceBrand: true,
+          deviceOsVersion: true,
           latitude: true,
           longitude: true,
           user: { select: userSelect },
@@ -368,30 +372,36 @@ async function CustomerTab({
   take: number;
 }) {
   await requireSuperAdmin();
-  const where: Prisma.AccountWhereInput = {};
+  const accountWhere: Prisma.AccountWhereInput = {};
   if (q) {
-    where.OR = [
+    accountWhere.OR = [
       { name: { contains: q, mode: "insensitive" } },
       { phone: { contains: q } },
     ];
   }
+  const where: Prisma.AccountLoginWhereInput = q ? { account: accountWhere } : {};
 
   const [rows, total] = await Promise.all([
-    prisma.account.findMany({
+    prisma.accountLogin.findMany({
       where,
-      orderBy: { lastLoginAt: { sort: "desc", nulls: "last" } },
+      orderBy: { createdAt: "desc" },
       skip,
       take,
       select: {
         id: true,
-        name: true,
-        phone: true,
-        lastLoginAt: true,
+        method: true,
+        deviceType: true,
+        deviceBrand: true,
+        deviceModel: true,
+        deviceOs: true,
+        deviceOsVersion: true,
+        userAgent: true,
+        ip: true,
         createdAt: true,
-        _count: { select: { devices: true } },
+        account: { select: { name: true, phone: true } },
       },
     }),
-    prisma.account.count({ where }),
+    prisma.accountLogin.count({ where }),
   ]);
   const meta = buildMeta(total, page, pageSize);
 
@@ -403,13 +413,15 @@ async function CustomerTab({
       </div>
 
       {rows.length === 0 ? (
-        <Empty />
+        <EmptyState>
+          Бичлэг алга. Хэрэглэгчийн аппын нэвтрэлт 2026-12-30-наас хойш бүртгэгдэж эхэлсэн.
+        </EmptyState>
       ) : (
         <div className="rounded-[10px] border border-[var(--oc-line)] bg-[var(--oc-panel)] overflow-x-auto">
-          <table className="w-full min-w-[640px]">
+          <table className="w-full min-w-[860px]">
             <thead>
               <tr className="border-b border-[var(--oc-line2)]">
-                {["Хэрэглэгч", "Утас", "Сүүлд нэвтэрсэн", "Төхөөрөмж", "Бүртгүүлсэн"].map((h) => (
+                {["Хэрэглэгч", "Утас", "Төрөл", "Төхөөрөмж", "OS", "Арга", "IP", "Нэвтэрсэн"].map((h) => (
                   <th key={h} className="text-left text-xs text-[var(--oc-muted3)] font-medium px-5 py-3">
                     {h}
                   </th>
@@ -417,25 +429,37 @@ async function CustomerTab({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-[var(--oc-line2)] last:border-0">
-                  <td className="px-5 py-3 text-sm text-[var(--oc-ink2)]">
-                    {r.name?.trim() || "—"}
-                  </td>
-                  <td className="px-5 py-3 text-sm text-[var(--oc-muted)] tabular-nums">
-                    {formatPhone(r.phone)}
-                  </td>
-                  <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums whitespace-nowrap">
-                    {fmt(r.lastLoginAt)}
-                  </td>
-                  <td className="px-5 py-3 text-sm text-[var(--oc-muted)]">
-                    {r._count.devices}
-                  </td>
-                  <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums whitespace-nowrap">
-                    {fmt(r.createdAt)}
-                  </td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                // Хуучин апп төхөөрөмжийн талбар илгээдэггүй — тэр үед user-agent-аас таамаглана.
+                const device =
+                  [r.deviceBrand, r.deviceModel].filter(Boolean).join(" ") ||
+                  (r.userAgent ? deviceLabel(r.userAgent) : "—");
+                const os = [r.deviceOs, r.deviceOsVersion].filter(Boolean).join(" ") || "—";
+                return (
+                  <tr key={r.id} className="border-b border-[var(--oc-line2)] last:border-0">
+                    <td className="px-5 py-3 text-sm text-[var(--oc-ink2)]">
+                      {r.account.name?.trim() || "—"}
+                    </td>
+                    <td className="px-5 py-3 text-sm text-[var(--oc-muted)] tabular-nums">
+                      {formatPhone(r.account.phone)}
+                    </td>
+                    <td className="px-5 py-3 text-sm text-[var(--oc-muted)]">
+                      {r.deviceType ? PLATFORM_LABEL[r.deviceType] : "—"}
+                    </td>
+                    <td className="px-5 py-3 text-sm text-[var(--oc-muted)]">{device}</td>
+                    <td className="px-5 py-3 text-sm text-[var(--oc-muted)]">{os}</td>
+                    <td className="px-5 py-3 text-xs text-[var(--oc-muted3)]">
+                      {r.method === "PASSWORD" ? "Нууц үг" : "Код (OTP)"}
+                    </td>
+                    <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums">
+                      {r.ip ?? "—"}
+                    </td>
+                    <td className="px-5 py-3 text-xs text-[var(--oc-muted3)] tabular-nums whitespace-nowrap">
+                      {fmt(r.createdAt)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -12,8 +12,13 @@ test("parseLoginDevice: type / fcm / model / os required, loc optional", async (
   const { parseLoginDevice } = await import("../lib/auth/login-device");
   assert.deepEqual(parseLoginDevice(full), {
     ok: true,
-    device: { deviceId: null, type: "IOS", fcm: "token-1", model: "iPhone 15 Pro", os: "iOS 18.1", latitude: null, longitude: null },
+    device: { deviceId: null, type: "IOS", fcm: "token-1", model: "iPhone 15 Pro", os: "iOS 18.1", brand: null, osVersion: null, latitude: null, longitude: null },
   });
+  const extras = parseLoginDevice({ ...full, os: "iOS", brand: " Apple ", osVersion: "18.1" });
+  assert.ok(extras.ok && extras.device.brand === "Apple" && extras.device.osVersion === "18.1");
+  // brand / osVersion are optional: a bad value is dropped, it never fails the login.
+  const badExtras = parseLoginDevice({ ...full, brand: 5, osVersion: "x".repeat(101) });
+  assert.ok(badExtras.ok && badExtras.device.brand === null && badExtras.device.osVersion === null);
   const withLoc = parseLoginDevice({ ...full, type: "Android", loc: { lat: 47.9184, lng: "106.9177" } });
   assert.ok(withLoc.ok && withLoc.device.type === "ANDROID" && withLoc.device.latitude === 47.9184 && withLoc.device.longitude === 106.9177);
   const missing = parseLoginDevice({});
@@ -31,6 +36,10 @@ test("labels: device label and map link", async () => {
   assert.equal(loginDeviceLabel({ deviceModel: "SM-S918B", deviceOs: "Android 14" }), "SM-S918B · Android 14");
   assert.equal(loginDeviceLabel({ deviceModel: null, deviceOs: null, deviceType: "IOS" }), "iOS");
   assert.equal(loginDeviceLabel({ deviceModel: null, deviceOs: null }), null);
+  assert.equal(loginDeviceLabel({ deviceModel: "SM-S918B", deviceOs: "Android", deviceBrand: "samsung", deviceOsVersion: "14" }), "samsung SM-S918B · Android 14");
+  // No doubling when an older app already put brand / version into model / os.
+  assert.equal(loginDeviceLabel({ deviceModel: "samsung SM-S918B", deviceOs: "Android 14", deviceBrand: "Samsung", deviceOsVersion: "14" }), "samsung SM-S918B · Android 14");
+  assert.equal(loginDeviceLabel({ deviceModel: null, deviceOs: null, deviceType: "IOS", deviceBrand: "Apple", deviceOsVersion: "18.1" }), "Apple · iOS 18.1");
   assert.equal(loginLocationUrl(47.9, 106.9), "https://www.openstreetmap.org/?mlat=47.9&mlon=106.9#map=16/47.9/106.9");
   assert.equal(loginLocationUrl(null, 1), null);
 });
@@ -61,4 +70,38 @@ test("one call each: login links the session to the push device; logout revokes 
   const activate = await src("app/api/v1/auth/activate/route.ts");
   assert.match(activate, /buildApiLoginResponse\(user, req, parsedDevice\.device\)/);
   assert.match(await src("prisma/migrations/20261015130000_refresh_token_push_device/migration.sql"), /ON DELETE SET NULL/);
+});
+
+test("parseAccountLoginDevice: every field optional, bad values dropped", async () => {
+  const { parseAccountLoginDevice } = await import("../lib/auth/login-device");
+  assert.deepEqual(parseAccountLoginDevice({ phone: "99112233", type: "Android", brand: "samsung", model: "SM-S918B", os: "Android", osVersion: "14" }), {
+    type: "ANDROID",
+    brand: "samsung",
+    model: "SM-S918B",
+    os: "Android",
+    osVersion: "14",
+  });
+  const empty = { type: null, brand: null, model: null, os: null, osVersion: null };
+  assert.deepEqual(parseAccountLoginDevice({ phone: "99112233", code: "123456" }), empty);
+  assert.deepEqual(parseAccountLoginDevice(null), empty);
+  assert.deepEqual(parseAccountLoginDevice({ type: "windows", brand: 1, model: "  ", os: "x".repeat(101), osVersion: {} }), empty);
+});
+
+test("wiring: brand / OS version survive rotation; customer logins are recorded and wiped on account deletion", async () => {
+  const rt = await src("lib/auth/refresh-token.ts");
+  assert.match(rt, /deviceBrand: existing\.deviceBrand,\s*deviceOsVersion: existing\.deviceOsVersion,/);
+  const api = await src("lib/auth/api-login.ts");
+  assert.match(api, /deviceBrand: device\.brand,\s*deviceOsVersion: device\.osVersion,/);
+  for (const [route, method] of [["verify-otp", "OTP"], ["login-password", "PASSWORD"]] as const) {
+    const code = await src(`app/api/v1/app/auth/${route}/route.ts`);
+    assert.match(code, new RegExp(`await recordAccountLogin\\(account\\.id, "${method}", body, req\\)`));
+    assert.ok(code.indexOf("issueAccountSession(") < code.indexOf("recordAccountLogin("), "recorded only after a successful login");
+  }
+  const log = await src("lib/auth/account-login-log.ts");
+  assert.match(log, /try \{[\s\S]*prisma\.accountLogin\.create[\s\S]*\} catch/, "history failure never fails the login");
+  assert.match(await src("lib/account-closure/customer.ts"), /tx\.accountLogin\.deleteMany\(\{ where: \{ accountId \} \}\)/);
+  const sql = await src("prisma/migrations/20261230100000_login_device_details/migration.sql");
+  for (const col of ["deviceBrand", "deviceOsVersion"]) assert.match(sql, new RegExp(`ALTER TABLE "RefreshToken" ADD COLUMN "${col}" TEXT;`));
+  assert.match(sql, /CREATE TABLE "AccountLogin"/);
+  assert.match(sql, /ON DELETE CASCADE/);
 });

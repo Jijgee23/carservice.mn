@@ -31,7 +31,10 @@ async function registerLoginDevice(userId: string, device: LoginDevice): Promise
     ? null
     : await prisma.device.findFirst({ where: { firebaseToken: device.fcm }, select: { deviceId: true } });
   const deviceId = device.deviceId ?? existing?.deviceId ?? `fcm-${createHash("sha256").update(device.fcm).digest("hex").slice(0, 32)}`;
-  const row = await registerDevice({ userId }, { deviceId, platform: device.type, firebaseToken: device.fcm, model: device.model, os: device.os });
+  // Device (push) keeps one display string each: "samsung SM-S918B", "Android 14".
+  const model = device.brand && !device.model.toLowerCase().includes(device.brand.toLowerCase()) ? `${device.brand} ${device.model}` : device.model;
+  const os = device.osVersion && !device.os.includes(device.osVersion) ? `${device.os} ${device.osVersion}` : device.os;
+  const row = await registerDevice({ userId }, { deviceId, platform: device.type, firebaseToken: device.fcm, model, os });
   return row.id;
 }
 
@@ -98,6 +101,8 @@ export async function buildApiLoginResponse(
           deviceType: device.type,
           deviceModel: device.model,
           deviceOs: device.os,
+          deviceBrand: device.brand,
+          deviceOsVersion: device.osVersion,
           latitude: device.latitude,
           longitude: device.longitude,
           pushDeviceId: await registerLoginDevice(user.id, device),

@@ -30,7 +30,11 @@ Res:  200 { "ok": true }
           tags={["Rate limit: 30/15 мин (IP)"]}
           title="Алхам 2 — кодыг баталгаажуулж accessToken авах. Account шинэ бол автоматаар үүснэ."
         >
-          <Code>{`Req:  { "phone": "99112233", "code": "123456", "name": "Бат", "supportsRefresh": true }  // name заавал биш (зөвхөн нэргүй Account-д хадгалагдана); supportsRefresh — доорх «Token-ы хугацаа» хэсгийг үз)
+          <Code>{`Req:  { "phone": "99112233", "code": "123456", "name": "Бат", "supportsRefresh": true,   // name заавал биш (зөвхөн нэргүй Account-д хадгалагдана); supportsRefresh — доорх «Token-ы хугацаа» хэсгийг үз
+        "type": "android", "brand": "samsung", "model": "SM-S918B", "os": "Android", "osVersion": "14" }
+// Төхөөрөмжийн талбарууд (бүгд заавал биш, ≤100 тэмдэгт; буруу утгыг чимээгүй орхино — нэвтрэлтийг хаахгүй):
+//   "type": "ios" | "android", "brand": "Apple" | "samsung", "model": "iPhone 15 Pro" | "SM-S918B", "os": "iOS" | "Android", "osVersion": "18.1" | "14"
+// Нэвтрэлт бүр түүхэнд (AccountLogin) хадгалагдана — системийн админ «Нэвтрэлт / Төхөөрөмж → Хэрэглэгчийн апп» дээр харна.
 Res:  200 {
   "accessToken": "<JWT>",   // supportsRefresh:true бол 1 цагийн хугацаатай + доорх refreshToken талбарууд; үгүй бол өмнөх хугацаагүй token
   "accessTokenExpiresInSeconds": 3600, "refreshToken": "<opaque>", "refreshTokenExpiresInSeconds": 7776000, "refreshTokenExpiresAt": "ISO",   // зөвхөн supportsRefresh:true үед
@@ -50,7 +54,8 @@ Res:  200 {
           tags={["Rate limit: 30/15 мин (IP), 10/15 мин (утас)"]}
           title="Нууц үгээр нэвтрэх (кодын оронд). Зөвхөн нууц үг тохируулсан Account; шинэ Account үүсгэхгүй."
         >
-          <Code>{`Req:  { "phone": "99112233", "password": "...", "supportsRefresh": true }   // supportsRefresh заавал биш (verify-otp-той ижил)
+          <Code>{`Req:  { "phone": "99112233", "password": "...", "supportsRefresh": true,   // supportsRefresh заавал биш (verify-otp-той ижил)
+        "type": "ios", "brand": "Apple", "model": "iPhone 15 Pro", "os": "iOS", "osVersion": "18.1" }   // төхөөрөмжийн талбарууд verify-otp-той ижил (заавал биш)
 Res:  200 { "accessToken": "<JWT>", "reactivated": false,   // supportsRefresh:true бол + refreshToken, *ExpiresIn* талбарууд
             "account": { "id": "...", "phone": "99112233", "name": "Бат" | null, "hasPassword": true } }   // verify-otp-той ижил
 400  { "error": "Утасны дугаар буруу." } | { "error": "Нууц үг шаардлагатай." }

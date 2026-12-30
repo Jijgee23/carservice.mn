@@ -22,6 +22,8 @@ export type RefreshTokenDevice = {
   deviceType: "IOS" | "ANDROID";
   deviceModel: string;
   deviceOs: string;
+  deviceBrand?: string | null;
+  deviceOsVersion?: string | null;
   latitude: number | null;
   longitude: number | null;
   /** Device.id registered by this login (deleted again on logout). */
@@ -93,6 +95,8 @@ export async function rotateRefreshToken(
       deviceOs: true,
       latitude: true,
       longitude: true,
+      deviceBrand: true,
+      deviceOsVersion: true,
       pushDeviceId: true,
     },
   });
@@ -136,6 +140,8 @@ export async function rotateRefreshToken(
         deviceOs: existing.deviceOs,
         latitude: existing.latitude,
         longitude: existing.longitude,
+        deviceBrand: existing.deviceBrand,
+        deviceOsVersion: existing.deviceOsVersion,
         pushDeviceId: existing.pushDeviceId,
         expiresAt: newExpiresAt,
       },

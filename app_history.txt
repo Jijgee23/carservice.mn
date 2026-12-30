@@ -2954,3 +2954,10 @@ BUG FIX: Ажилтны утас засахад буруу талбарт алд
 - `/system/sessions`: «Ажилтан / Хэрэглэгч» 2 табыг **Вэб** (ажилтны вэб, UserSession), **Мобайл апп** (ажилтны мобайл апп, RefreshToken), **Хэрэглэгчийн апп** (Account) болгосон.
 - Мобайл апп таб шинэ: rotation хэлхээний зөвхөн сүүлчийн холбоос (`replacedById: null`) = нэг нэвтрэлт; төхөөрөмж (загвар · OS), IP, байршил (газрын зургийн холбоос), сүүлд идэвхтэй, төлөв. Хайлт + байгууллагын шүүлтүүр вэб табтай адил.
 - Хуучин холбоос `?tab=staff` → Вэб, `?tab=customer` → Хэрэглэгчийн апп хэвээр ажиллана.
+
+## 2026-12-30 — Нэвтрэлтийн төхөөрөмжийн дэлгэрэнгүй: марк, OS хувилбар + хэрэглэгчийн аппын нэвтрэлтийн түүх
+- Migration `20261230100000_login_device_details`: `RefreshToken.deviceBrand`, `deviceOsVersion` (ажилтны апп); шинэ `AccountLogin` хүснэгт (хэрэглэгчийн аппын нэвтрэлт бүр: арга OTP/PASSWORD, төрөл, марк, model, OS, OS хувилбар, user-agent, IP). Account глобал тул RLS-гүй.
+- Ажилтан: `POST /api/v1/auth/login|activate|signup` body-д заавал биш `brand`, `osVersion` нэмэгдсэн (буруу утга 400 биш, орхигдоно). Rotation-д хуулагдана. `loginDeviceLabel` марк/хувилбарыг давхардуулахгүй нэгтгэнэ («samsung SM-S918B · Android 14»).
+- Хэрэглэгч: `POST /api/v1/app/auth/verify-otp|login-password` body-д заавал биш `type`, `brand`, `model`, `os`, `osVersion`. `lib/auth/account-login-log.ts` `recordAccountLogin` — refresh горимоос үл хамааран бүртгэнэ, алдаа нэвтрэлтийг унагаахгүй, 1 жилээс хуучныг цэвэрлэнэ. Account бүрмөсөн устгахад түүх устна.
+- `/system/sessions` «Хэрэглэгчийн апп» таб: Account-ийн жагсаалтын оронд нэвтрэлтийн түүх (төрөл, төхөөрөмж, OS, арга, IP, огноо). Deploy-оос өмнөх нэвтрэлт бүртгэгдээгүй тул эхэндээ хоосон.
+- Мобайл: ажилтны апп (`carcare_service_app` DeviceService.loginFields) ба хэрэглэгчийн апп (`carservice_customer` LoginDeviceInfo + RemoteAuthRepository) эдгээр талбарыг илгээдэг болсон (тус тусын repo-д, commit хийгээгүй).

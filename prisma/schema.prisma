@@ -1947,6 +1947,36 @@ model Account {
   payments      AppointmentPayment[]
   reviews       Review[]
   refreshTokens AccountRefreshToken[]
+  logins        AccountLogin[]
+}
+
+// --- AccountLogin (хэрэглэгчийн аппын нэвтрэлтийн түүх) ------------------
+// verify-otp / login-password амжилттай болох бүрд нэг мөр — «хэн, хэзээ, ямар төхөөрөмжөөс».
+// Төхөөрөмжийн талбарууд заавал биш (хуучин апп илгээдэггүй). Refresh горимоос хамаарахгүй.
+// Системийн админ /system/sessions «Хэрэглэгчийн апп» табаар харна. 1 жилээс хуучныг нэвтрэх үед цэвэрлэнэ.
+enum AccountLoginMethod {
+  OTP
+  PASSWORD
+}
+
+model AccountLogin {
+  id        String             @id @default(cuid())
+  accountId String
+  account   Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  method    AccountLoginMethod
+
+  deviceType      DevicePlatform?
+  deviceBrand     String? // "samsung" / "Apple"
+  deviceModel     String? // "SM-S918B" / "iPhone 15 Pro"
+  deviceOs        String? // "Android" / "iOS"
+  deviceOsVersion String? // "14" / "18.1"
+  userAgent       String?
+  ip              String?
+
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([createdAt])
 }
 
 // Эцсийн хэрэглэгчийн (Account) мобайл refresh token — User-ийн RefreshToken-той ижил зарчим (опак random,
@@ -2205,6 +2235,9 @@ model RefreshToken {
   deviceType   DevicePlatform?
   deviceModel  String?
   deviceOs     String?
+  // Марк (үйлдвэрлэгч) ба OS-ийн хувилбар тусдаа — шинэ апп илгээнэ (хуучин мөрд null, deviceOs нь "Android 14" хэлбэртэй).
+  deviceBrand     String?
+  deviceOsVersion String?
   latitude     Float?
   longitude    Float?
   // Энэ нэвтрэлтээр бүртгэгдсэн push төхөөрөмж — POST /auth/logout түүнийг устгана (тусдаа DELETE /devices дуудалт

@@ -70,6 +70,8 @@ type SessionLikeRow = {
   deviceType?: string | null;
   deviceModel?: string | null;
   deviceOs?: string | null;
+  deviceBrand?: string | null;
+  deviceOsVersion?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -83,7 +85,7 @@ function toDto(
     id: row.id,
     source,
     deviceLabel:
-      loginDeviceLabel({ deviceModel: row.deviceModel ?? null, deviceOs: row.deviceOs ?? null, deviceType: row.deviceType ?? null }) ??
+      loginDeviceLabel({ deviceModel: row.deviceModel ?? null, deviceOs: row.deviceOs ?? null, deviceType: row.deviceType ?? null, deviceBrand: row.deviceBrand ?? null, deviceOsVersion: row.deviceOsVersion ?? null }) ??
       deviceLabel(row.userAgent),
     deviceType: row.deviceType ?? null,
     location:
@@ -136,6 +138,8 @@ export async function listAccountSessions(
     deviceType: true,
     deviceModel: true,
     deviceOs: true,
+    deviceBrand: true,
+    deviceOsVersion: true,
     latitude: true,
     longitude: true,
   } as const;

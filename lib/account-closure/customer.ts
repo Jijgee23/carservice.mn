@@ -97,6 +97,8 @@ export async function deleteAccount(accountId: string): Promise<void> {
     await tx.appointment.updateMany({ where: { accountId }, data: { accountId: null } });
     await tx.feedback.updateMany({ where: { accountId }, data: { accountId: null } });
     await tx.device.deleteMany({ where: { accountId } });
+    // Нэвтрэлтийн түүх (IP, төхөөрөмж) нь хувийн мэдээлэл — tombstone-д үлдээхгүй.
+    await tx.accountLogin.deleteMany({ where: { accountId } });
     await tx.notification.deleteMany({ where: { accountId } });
     await tx.accountVehicle.deleteMany({ where: { accountId } });
     await tx.account.update({ where: { id: accountId }, data: accountTombstone(accountId, now) });
